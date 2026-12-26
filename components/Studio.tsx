@@ -1,12 +1,22 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, ArrowUpRight, Download, Upload, Wand2, Undo2, Check } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Download, Upload, Wand2, Undo2 } from "lucide-react";
 import { access } from "./Draft";
 import { plans, type Tier } from "../lib/plans";
 import { date } from "../lib/types";
-import { resumeText } from "./Match";
-import { empty, type Resume, sections, importText, fields } from "../lib/resume";
-import { keywords } from "../lib/match";
+import { readDocument, type SourceText } from "../lib/read-document";
+import {
+  empty,
+  type Resume,
+  sections,
+  importText,
+  fields,
+  type Layout,
+  orderedSections,
+  labels,
+  limits,
+} from "../lib/resume";
+import { Review, Changes, PdfPreview, Paste, FitReview, type Proof, type Overflow } from "./ResumeTools";
 type Target = { title: string; company: string; skills: string; url: string; id: string };
 const hints: Resume = {
   name: "Full name",
@@ -19,6 +29,8 @@ const hints: Resume = {
   experience: "Experience",
   education: "Education",
   projects: "Projects",
+  certifications: "Certifications",
+  additional: "Additional information",
 };
 const example = {
   ...empty,
@@ -59,6 +71,12 @@ export function Studio({
   const [busy, run] = useState(false);
   const [status, notice] = useState("");
   const [left, update] = useState(count);
+  const [layout, arrange] = useState<Layout>("experience");
+  const [pages, limit] = useState(1);
+  const [paste, pasting] = useState<SourceText>();
+  const [draft, propose] = useState<Resume>();
+  const [overflow, reviewFit] = useState<Overflow>();
+  const [proof, preview] = useState<Proof>();
   const [backup, save] = useState<Resume>();
   const [packet, stage] = useState("");
   const [mode, choose] = useState(auto);
@@ -67,7 +85,7 @@ export function Studio({
   useEffect(() => {
     if (tier) {
       const last = sessionStorage.getItem(key);
-      if (last) set(JSON.parse(last));
+      if (last) set({ ...empty, ...JSON.parse(last) });
     }
     if (job) sessionStorage.setItem("studioTarget", location.pathname + location.search);
     else sessionStorage.removeItem("studioTarget");
@@ -76,22 +94,46 @@ export function Studio({
     set(value);
     stage("");
     notice("");
+    preview(undefined);
     sessionStorage.setItem(key, JSON.stringify(value));
+  }
+  function replace(value: Resume) {
+    save(cv);
+    change(value);
+    propose(undefined);
+    reviewFit(undefined);
+  }
+  function parse(text: string) {
+    const imported = importText(text);
+    replace(imported);
+    pasting(undefined);
+    notice("Review all fields before exporting. Some headings, dates and columns can be misread.");
   }
   async function upload(f: File) {
     run(true);
     try {
-      const imported = importText(await resumeText(f), cv);
-      save(cv);
-      change(imported);
-      notice("Check each section against your original. PDF import may miss lines or headings.");
+      const data = await readDocument(f);
+      if (data.extra) pasting(data);
+      else parse(data.text);
     } catch {
-      notice("Use a text PDF under 10 MB or enter your details below.");
+      notice(
+        "Use a text PDF of up to 12 pages or a DOCX under 10 MB. For scans, paste the text instead.",
+      );
     } finally {
       run(false);
     }
   }
-  async function generate(action: "pdf" | "tailor" | "auto") {
+  function download(blob: Blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "Resume-" + cv.name.replace(/[^\p{L}\p{N}]+/gu, "-") + ".pdf";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    notice("PDF ready. Review your download before sharing.");
+  }
+  async function generate(action: "pdf" | "tailor" | "auto" | "preview", value = cv, target = pages) {
+    if (!value.name.trim() || !/^\S+@[^\s@]+\.[^\s@]+$/.test(value.email.trim()))
+      return notice("Check the name and email address first.");
     run(true);
     notice("");
     stage("");
@@ -99,49 +141,63 @@ export function Studio({
       const response = await fetch("/api/studio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cv, job: job?.id, action }),
+        body: JSON.stringify({
+          cv: value,
+          job: job?.id,
+          action: action === "preview" ? "pdf" : action,
+          layout,
+          pages: target,
+        }),
       });
-      if (!response.ok) return notice((await response.json()).error);
+      if (!response.ok) {
+        const detail = await response.json();
+        if (detail.overflow) {
+          choose(false);
+          reviewFit(detail);
+        } else notice(detail.error);
+        return;
+      }
       if (action === "tailor") {
         const data = await response.json();
-        save(cv);
-        change(data.draft);
+        if (data.unchanged)
+          return notice("Your current skills and bullet order already fit this role. No rework used.");
         update(data.remaining);
-        notice("Review the new summary, skill order and bullets. Undo restores your previous version.");
-      } else if (action === "auto" && job) {
-        const reader = new FileReader();
-        reader.onload = () =>
-          stage(
-            JSON.stringify({
-              name: cv.name,
-              email: cv.email,
-              phone: cv.phone,
-              link: cv.link,
-              location: cv.location,
-              pdf: reader.result,
-              url: job.url,
-              title: job.title,
-              company: job.company,
-              expires: Date.now() + 600000,
-            }),
-          );
-        reader.readAsDataURL(await response.blob());
-      } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(await response.blob());
-        a.download = "Resume-" + cv.name.replace(/[^\p{L}\p{N}]+/gu, "-") + ".pdf";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-        notice("PDF ready. Review your download before sharing.");
+        propose(data.draft);
+        return;
       }
+      const blob = await response.blob();
+      const rendered = Number(response.headers.get("X-Resume-Pages"));
+      if (action === "auto" && job) {
+        const reader = new FileReader();
+        const pdf = await new Promise<string>((resolve, reject) => {
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        stage(
+          JSON.stringify({
+            name: value.name,
+            email: value.email,
+            phone: value.phone,
+            link: value.link,
+            location: value.location,
+            pdf,
+            url: job.url,
+            title: job.title,
+            company: job.company,
+            expires: Date.now() + 600000,
+          }),
+        );
+      } else if (action === "preview")
+        preview({ blob, pages: rendered, size: response.headers.get("X-Resume-Type-Size") || "" });
+      else download(blob);
     } catch {
       notice("The studio couldn’t complete your request. Please retry.");
     } finally {
       run(false);
     }
   }
-  const terms = keywords(job?.skills || "");
-  const words = Object.values(cv).join(" ").toLowerCase();
+  const length = Object.values(cv).join(" ").trim().split(/\s+/).filter(Boolean).length;
   return (
     <main className="workroom">
       <div className="wrap">
@@ -188,7 +244,8 @@ export function Studio({
                 <h2>{mode ? "Auto-apply" : "Build your resume"}</h2>
                 <p>
                   Basic includes a resume builder, PDF exports, two tailored reworks a day (five a week)
-                  and assisted form filling in Chrome. You review and submit each application.
+                  and assisted form filling in Chrome. Import PDF or Word, then build a one-page resume
+                  or allow two pages for longer careers. You review and submit each application.
                 </p>
                 <p>
                   Only these tools require a paid plan. Your matches, saved jobs, emails and direct
@@ -269,11 +326,11 @@ export function Studio({
                         onClick={() => file.current?.click()}
                         disabled={busy}
                       >
-                        <Upload size={15} /> Import PDF
+                        <Upload size={15} /> Import PDF or DOCX
                       </button>
                       <input
                         type="file"
-                        accept=".pdf"
+                        accept=".pdf,.docx"
                         hidden
                         ref={file}
                         onChange={(e) => {
@@ -282,9 +339,17 @@ export function Studio({
                           e.target.value = "";
                         }}
                       />
+                      <button
+                        className="textLink"
+                        disabled={busy}
+                        onClick={() => pasting({ text: "", extra: "" })}
+                      >
+                        Paste text
+                      </button>
                       {backup && (
                         <button
                           className="textLink"
+                          disabled={busy}
                           onClick={() => {
                             change(backup);
                             save(undefined);
@@ -296,6 +361,7 @@ export function Studio({
                       )}
                       <button
                         className="textLink"
+                        disabled={busy}
                         onClick={() => {
                           if (confirm("Clear this tab’s resume?")) {
                             change({ ...empty, name, email });
@@ -307,26 +373,64 @@ export function Studio({
                         Clear
                       </button>
                     </div>
-                    <p>
-                      Edits stay in this tab. Import reads up to 12 pages locally. Tailoring and PDF
-                      creation process your text on the server without saving it.
+                    <p className="docNote">
+                      Files are read on this device. Your text goes to the server only for tailoring, PDF
+                      preview, export or auto-apply.
                     </p>
+                    <div className="layoutOptions">
+                      <label>
+                        Section order
+                        <select
+                          value={layout}
+                          disabled={busy}
+                          onChange={(e) => {
+                            arrange(e.target.value as Layout);
+                            stage("");
+                          }}
+                        >
+                          <option value="experience">Experience first</option>
+                          <option value="education">Education first</option>
+                        </select>
+                      </label>
+                      <label>
+                        Page limit
+                        <select
+                          value={pages}
+                          disabled={busy}
+                          onChange={(e) => {
+                            limit(Number(e.target.value));
+                            stage("");
+                          }}
+                        >
+                          <option value="1">One page</option>
+                          <option value="2">Up to two pages</option>
+                        </select>
+                      </label>
+                    </div>
                     {fields.map((field) => (
                       <label key={field}>
                         {hints[field]}
+                        {cv[field].length > limits[field] && (
+                          <strong className="error">
+                            {" "}
+                            {cv[field].length - limits[field]} characters over the limit
+                          </strong>
+                        )}
                         {sections.some((s) => s === field) ? (
                           <textarea
                             rows={field === "experience" ? 7 : 3}
+                            disabled={busy}
                             value={cv[field]}
                             placeholder={
                               field === "experience"
-                                ? "Role · Company · Dates:\n- What you built and its impact"
+                                ? "Role | Company | Dates\n- What you built and its impact"
                                 : ""
                             }
                             onChange={(e) => change({ ...cv, [field]: e.target.value })}
                           />
                         ) : (
                           <input
+                            disabled={busy}
                             value={cv[field]}
                             onChange={(e) => change({ ...cv, [field]: e.target.value })}
                           />
@@ -338,13 +442,14 @@ export function Studio({
               </>
             )}
           </div>
-          <div className="previewPane">
+          <div className="previewPane studioPreview">
             {tier && !mode && (
               <>
                 <div className="toolLinks">
                   {job ? (
                     <button
                       className="btn blue"
+                      title="Uses one rework if changes are suggested"
                       disabled={!left || busy}
                       onClick={() => generate("tailor")}
                     >
@@ -356,26 +461,20 @@ export function Studio({
                       Choose a job to tailor
                     </a>
                   )}
+                  <button className="btn plain" onClick={() => generate("preview")} disabled={busy}>
+                    Preview PDF
+                  </button>
                   <button className="btn dark" onClick={() => generate("pdf")} disabled={busy}>
                     <Download size={16} /> Download PDF
                   </button>
                 </div>
-                {job && (
-                  <p>
-                    Tailoring uses one rework. It adds a target summary and prioritizes relevant skills
-                    and bullets within each role.
-                  </p>
-                )}
-                {terms.length > 0 && (
-                  <div className="termList">
-                    {terms.map((t) => (
-                      <span className={keywords(words).includes(t) ? "matchTerm" : ""} key={t}>
-                        {keywords(words).includes(t) && <Check size={13} />}
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <Review cv={cv} skills={job?.skills || ""} />
+                <div className="draftStats">
+                  <span>
+                    {length} words · {pages === 1 ? "One-page target" : "Two pages max"}
+                  </span>
+                  <small>Preview PDF to check the exact fit.</small>
+                </div>
               </>
             )}
             {(status || busy) && (
@@ -387,10 +486,10 @@ export function Studio({
             <article className="paper">
               <h2>{cv.name || "Your name"}</h2>
               <small>{[cv.email, cv.phone, cv.location, cv.link].filter(Boolean).join("   |   ")}</small>
-              {sections.map((k) =>
+              {orderedSections(layout).map((k) =>
                 cv[k] ? (
                   <div key={k}>
-                    <h3>{k === "summary" ? "Profile" : k}</h3>
+                    <h3>{labels[k]}</h3>
                     <p>{cv[k]}</p>
                   </div>
                 ) : null,
@@ -399,6 +498,32 @@ export function Studio({
           </div>
         </div>
       </div>
+      {paste && <Paste source={paste} close={() => pasting(undefined)} add={parse} />}
+      {draft && <Changes cv={cv} draft={draft} apply={replace} close={() => propose(undefined)} />}
+      {overflow && (
+        <FitReview
+          result={overflow}
+          limit={pages}
+          cv={cv}
+          close={() => reviewFit(undefined)}
+          apply={(value) => {
+            replace(value);
+            generate("preview", value);
+          }}
+          allowTwo={() => {
+            limit(2);
+            reviewFit(undefined);
+            generate("preview", cv, 2);
+          }}
+        />
+      )}
+      {proof && (
+        <PdfPreview
+          proof={proof}
+          close={() => preview(undefined)}
+          download={() => download(proof.blob)}
+        />
+      )}
     </main>
   );
 }

@@ -135,14 +135,14 @@ export function Dashboard() {
     search("");
   }
   async function upload(pdf: File) {
-    notice("Reading PDF on this device…");
+    notice("Reading file on this device…");
     try {
       const words = await resume(pdf);
       if (!words.length) throw Error();
       set(words.join(", "));
       notice("Review the keywords below. Only these words will be saved.");
     } catch {
-      notice("Use a text PDF under 10 MB, or enter your own keywords.");
+      notice("Use a text PDF or DOCX under 10 MB, or enter your own keywords.");
     }
   }
   if (!account.ready || !account.user)
@@ -362,12 +362,12 @@ export function Dashboard() {
           <p>{account.user.email}</p>
           <button className="btn plain" onClick={() => file.current?.click()}>
             <Upload size={16} />
-            Read resume PDF
+            Read PDF or DOCX
           </button>
           <input
             ref={file}
             type="file"
-            accept=".pdf"
+            accept=".pdf,.docx"
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -386,7 +386,7 @@ export function Dashboard() {
               placeholder="Frontend engineer, React, JavaScript"
             />
           </label>
-          <p>Save this text to your account for matching. The PDF stays on your device.</p>
+          <p>Save this text to your account for matching. The file stays on your device.</p>
           <button
             className="btn blue"
             onClick={async () => {

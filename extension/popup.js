@@ -74,6 +74,11 @@ function fillForm(packet, expected) {
   if (location.href.split("#")[0] !== expected || Date.now() > packet.expires)
     return "The page or application changed. Prepare again.";
   const parts = packet.name.trim().split(/\s+/);
+  const links = packet.link
+    .split(/\s*\|\s*/)
+    .filter(Boolean)
+    .map((s) => (/^https?:\/\//i.test(s) ? s : "https://" + s));
+  const linkedin = links.find((s) => /^https?:\/\/(?:\w+\.)?linkedin\.com\/in\//i.test(s)) || "";
   const values = {
     name: packet.name,
     fullname: packet.name,
@@ -88,9 +93,9 @@ function fillForm(packet, expected) {
     mobile: packet.phone,
     tel: packet.phone,
     location: packet.location,
-    linkedin: packet.link.includes("linkedin.com/") ? packet.link : "",
-    linkedinprofile: packet.link.includes("linkedin.com/") ? packet.link : "",
-    website: packet.link,
+    linkedin,
+    linkedinprofile: linkedin,
+    website: links.find((s) => s !== linkedin) || linkedin,
   };
   let count = 0;
   for (const field of document.querySelectorAll("input")) {

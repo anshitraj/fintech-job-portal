@@ -1,5 +1,16 @@
 import type { Job } from "./types";
 const terms = [
+  "pandas",
+  "gcp",
+  "docker",
+  "spark",
+  "golang",
+  "product management",
+  "reconciliation",
+  "regulatory",
+  "cfa",
+  "caia",
+  "fintech",
   "accountant",
   "actuary",
   "economist",
@@ -139,13 +150,13 @@ const normalize = (s: string) =>
     .replace(/\bpm\b/g, "product manager")
     .replace(/[^a-z0-9]+/g, " ") +
   " ";
-export function keywords(text: string) {
+export function keywords(text: string, limit = 16) {
   const input = normalize(text);
   return [...new Set(terms)]
     .map((word) => ({ word, index: input.indexOf(" " + word + " ") }))
     .filter((t) => t.index >= 0)
     .sort((a, b) => a.index - b.index)
-    .slice(0, 16)
+    .slice(0, limit)
     .map((t) => t.word);
 }
 export function overlap(job: Job, words: string[]) {

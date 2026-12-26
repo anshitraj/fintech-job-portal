@@ -3,6 +3,170 @@
   padding: 38px 0 84px;
   min-height: 80vh;
 }
+.extraSource p {
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow: auto;
+  padding: 14px;
+  background: var(--wash);
+  border-radius: 6px;
+}
+
+.layoutOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 15px;
+  border-block: 1px solid var(--edge);
+}
+.layoutOptions select {
+  border: 1px solid var(--edge);
+  background: white;
+  border-radius: 7px;
+  padding: 10px 6px;
+  font-size: 14px;
+  width: 100%;
+  font-weight: 450;
+}
+.workroom .docNote {
+  font-size: 13px;
+}
+.draftStats,
+.review summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.review {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 14px 18px;
+}
+.review summary span {
+  font-weight: 620;
+  margin-right: auto;
+}
+.review summary small,
+.draftStats small {
+  font-size: 13px;
+}
+.review[open] svg:last-child {
+  transform: rotate(180deg);
+}
+.review ul {
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.review h4 {
+  font-size: 14px;
+  margin: 14px 0 10px;
+}
+.review p {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.studioPreview .toolLinks .btn {
+  padding: 0 13px;
+}
+.studioPreview .paper {
+  overflow: auto;
+  max-height: calc(100dvh - 225px);
+  min-height: min(570px, 56vh);
+  scrollbar-width: thin;
+}
+.studioPreview .paper p {
+  font:
+    14px/1.5 Arial,
+    sans-serif;
+  white-space: pre-wrap;
+}
+.workroom .checkRow {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 15px;
+  cursor: pointer;
+  margin: 0;
+}
+.workroom .checkRow input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  margin: 0;
+  flex-shrink: 0;
+}
+.cutList {
+  max-height: 40dvh;
+  overflow: auto;
+  margin-bottom: 20px;
+}
+.cutList label,
+.editBlock {
+  border-top: 1px solid var(--edge);
+  padding-block: 13px;
+  line-height: 1.5;
+}
+.cutList label span {
+  font-weight: 400;
+}
+.cutList small {
+  display: block;
+}
+.editBlock summary {
+  font-size: 14px;
+  margin-top: 10px;
+}
+.editBlock p {
+  white-space: pre-wrap;
+}
+.editBlock > p {
+  background: #eef8f3;
+  padding: 12px;
+  color: #155340;
+  border-radius: 6px;
+}
+.modal:has(.proof) {
+  width: min(920px, 95vw);
+}
+.proof canvas {
+  border: 1px solid var(--edge);
+  width: 100%;
+  height: auto;
+}
+.proof .toolLinks {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 10px 0;
+  margin: 4px 0 10px;
+  z-index: 1;
+}
+.proof .toolLinks .btn {
+  margin-left: auto;
+}
+@media (max-width: 820px) {
+  .studioPreview .paper {
+    max-height: none;
+  }
+  .layoutOptions {
+    gap: 6px;
+  }
+  .layoutOptions select {
+    font-size: 13px;
+  }
+  .proof .toolLinks .btn {
+    margin-left: 0;
+  }
+  .workPanel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .workroom h1 {
   font-size: clamp(38px, 4vw, 56px);
 }

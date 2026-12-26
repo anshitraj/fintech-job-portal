@@ -1,8 +1,8 @@
 import { currentUser } from "../../../lib/auth";
 import { membership, consume, remaining } from "../../../lib/membership";
 import { readResume } from "../../../lib/resume";
-import { rework } from "../../../lib/rework";
-import { pdf } from "../../../lib/pdf.mjs";
+import { rework, suggestCuts } from "../../../lib/rework";
+import { typesetter } from "../../../lib/pdf.mjs";
 import { findJob } from "../../../lib/catalog";
 export async function POST(req: Request) {
   const fail = (error: string, status: number) => Response.json({ error }, { status });
@@ -28,6 +28,7 @@ export async function POST(req: Request) {
     if (!job) return fail("This role is unavailable. Choose another job.", 410);
     const draft = readResume(rework(cv, job));
     if (!draft) return fail("Shorten the summary or skills before tailoring.", 400);
+    if (JSON.stringify(cv) === JSON.stringify(draft)) return Response.json({ unchanged: true });
     if (!consume(user.id, plan.tier))
       return fail(
         "Your resume rework limit has been reached. Editing and exporting remain available.",
@@ -36,13 +37,25 @@ export async function POST(req: Request) {
     return Response.json({ draft, remaining: remaining(user.id, plan.tier) });
   }
   if (body.action === "pdf" || body.action === "auto") {
-    if (body.action === "auto" && !(typeof body.job === "string" && findJob(body.job)))
-      return fail("Choose an active job first.", 410);
+    const job = typeof body.job === "string" ? findJob(body.job) : undefined;
+    if (body.action === "auto" && !job) return fail("Choose an active job first.", 410);
     try {
-      const data = pdf(cv);
+      const pages = body.pages === 2 ? 2 : 1;
+      const engine = typesetter(body.layout === "education" ? "education" : "experience");
+      const fit = engine.fit(cv, pages);
+      if (fit.pages > pages) {
+        const cuts = suggestCuts(cv, job, pages, engine.compactCount);
+        return Response.json(
+          { overflow: true, pages: fit.pages, cuts },
+          { status: 422, headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+      const data = fit.render();
       return new Response(new Uint8Array(data), {
         headers: {
           "Content-Type": "application/pdf",
+          "X-Resume-Pages": String(fit.pages),
+          "X-Resume-Type-Size": String(fit.size),
           "Content-Disposition": "attachment; filename=resume.pdf",
           "Cache-Control": "private, no-store",
         },

@@ -2,33 +2,14 @@
 import { useRef, useState } from "react";
 import { ArrowRight, FileText, Upload, LockKeyhole, ChevronRight } from "lucide-react";
 import { Modal } from "./Modal";
+import { readDocument } from "../lib/read-document";
 import { keywords } from "../lib/match";
 import { count } from "../lib/types";
 
 export async function resume(file: File) {
-  return keywords(await resumeText(file));
+  const { text, extra } = await readDocument(file);
+  return keywords(text + "\n" + extra);
 }
-export async function resumeText(file: File) {
-  if (file.size > 10 * 1024 * 1024) throw Error("Choose a PDF under 10 MB.");
-  const pdf = await import("pdfjs-dist");
-  pdf.GlobalWorkerOptions.workerSrc = "/api/pdf-worker";
-  const task = pdf.getDocument({ data: await file.arrayBuffer(), useSystemFonts: true });
-  try {
-    const doc = await task.promise;
-    let text = "";
-    for (let i = 1; i <= Math.min(12, doc.numPages); i++) {
-      const page = await doc.getPage(i);
-      const data = await page.getTextContent();
-      text +=
-        "\n" +
-        data.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("");
-    }
-    return text.trim();
-  } finally {
-    await task.destroy();
-  }
-}
-
 export function Match({ total }: { total: number }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,8 +48,8 @@ export function Match({ total }: { total: number }) {
     } catch {
       setError(
         pdf.size > 10 * 1024 * 1024
-          ? "Choose a PDF under 10 MB."
-          : "We couldn’t read skills from this PDF. Try a text-based PDF or enter a role.",
+          ? "Choose a file under 10 MB."
+          : "Try a text PDF, a Word document (.docx) or a job title.",
       );
     } finally {
       setBusy(false);
@@ -114,17 +95,17 @@ export function Match({ total }: { total: number }) {
         }}
       >
         <FileText size={23} color="#e64a35" />
-        <span>{busy ? "Reading PDF…" : "Upload your resume"}</span>
+        <span>{busy ? "Reading file…" : "Upload your resume"}</span>
         <span className="btn light">
-          Choose PDF <Upload size={16} />
+          PDF or DOCX <Upload size={16} />
         </span>
       </button>
       <input
         type="file"
         ref={file}
         hidden
-        accept="application/pdf,.pdf"
-        aria-label="Resume PDF"
+        accept="application/pdf,.pdf,.docx"
+        aria-label="Resume PDF or DOCX"
         onChange={(e) => {
           const pdf = e.target.files?.[0];
           if (pdf) upload(pdf);
