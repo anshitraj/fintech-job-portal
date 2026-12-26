@@ -30,10 +30,11 @@ const information: Record<string, React.ReactNode> = {
       Public matching reads your PDF or DOCX in your browser. Matching uses skills in this tab. An
       optional LinkedIn link is included in local drafts. Your saved roles, application stages, profile
       headline, purchases and tool usage are stored with your account. Studio text goes to our server for
-      tailoring and PDF export. If you choose Gemini, we send resume sections and the job description to
-      Google Vertex AI. Contact fields are excluded. Drafts stay on this device. Portfolio pages are
-      public only after you publish them. Email alerts are optional. The extension holds prepared details
-      in browser memory and checks for expiry after ten minutes.
+      tailoring and PDF export. If you choose Gemini, Google Vertex AI receives the job description and
+      your resume sections for tailoring or work examples for outreach. We exclude separate contact
+      fields. Check your text for personal details before sharing. Drafts stay on this device. Portfolio
+      pages are public only after you publish them. Email alerts are optional. The extension holds
+      prepared details in browser memory and checks for expiry after ten minutes.
     </p>
   ),
   "Cookie preferences": (

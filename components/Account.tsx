@@ -5,12 +5,14 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from "
 type Profile = {
   user: null | { id: string; name: string; email: string };
   providers: { google: boolean; linkedin: boolean };
+  aiOutreach: boolean;
   headline: string;
   saved: { job: string; stage: string; updated: number }[];
 };
 const initial: Profile = {
   user: null,
   providers: { google: false, linkedin: false },
+  aiOutreach: false,
   headline: "",
   saved: [],
 };

@@ -3,6 +3,129 @@
   font-weight: 540;
   white-space: nowrap;
 }
+.composeChoice {
+  display: flex;
+  gap: 3px;
+  background: #eff2f6;
+  padding: 4px;
+  border-radius: 9px;
+  margin-bottom: 14px;
+}
+.composeChoice button {
+  flex: 1;
+  padding: 10px 6px;
+  color: #535f73;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 6px;
+}
+.composeChoice button[aria-pressed="true"] {
+  background: white;
+  color: #144ac2;
+  box-shadow: 0 1px 4px #17314c19;
+}
+.drawer .writerHint {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.writerTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.writerTools strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.drawer .writerTools label.btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 35px;
+  padding: 6px 10px;
+  position: relative;
+}
+.writerTools label:focus-within {
+  outline: 2px solid var(--blue);
+}
+.drawer .writerTools .filePick {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.drawer .proofChoices {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.proofChoices legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.drawer .proofChoices label {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 14px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  margin: 7px 0;
+  cursor: pointer;
+  line-height: 1.5;
+}
+.drawer .proofChoices label:has(:checked) {
+  border-color: #6085ee;
+  background: #f5f8ff;
+}
+.drawer .proofChoices input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--blue);
+}
+.sampleDraft {
+  white-space: pre-wrap;
+  background: #f6f8fc;
+  padding: 18px;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  width: 100%;
+  border-radius: 8px;
+}
+.sampleDraft strong {
+  display: block;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+.patternTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.patternTags code {
+  padding: 4px 6px;
+  background: #f1f5fc;
+  color: #224792;
+  font-size: 12px;
+}
+.postingExtract {
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
 .drawer .outreach h2 {
   margin-top: 18px;
 }

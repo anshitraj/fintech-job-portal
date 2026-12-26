@@ -1,5 +1,6 @@
 import { currentUser, providers } from "../../../lib/auth";
 import { database } from "../../../lib/database.mjs";
+import { vertexConfig } from "../../../lib/vertex";
 import { findJob } from "../../../lib/catalog";
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -13,7 +14,13 @@ export async function GET() {
     .prepare("SELECT job,stage,updated FROM tracker WHERE owner=? ORDER BY updated DESC")
     .all(user.id);
   return Response.json(
-    { providers, user: { id: user.id, name: user.name, email: user.email }, headline, saved },
+    {
+      providers,
+      user: { id: user.id, name: user.name, email: user.email },
+      aiOutreach: !!vertexConfig(),
+      headline,
+      saved,
+    },
     { headers },
   );
 }

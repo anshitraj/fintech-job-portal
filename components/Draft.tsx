@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft, Copy } from "lucide-react";
+import { PlaybookWriter } from "./PlaybookWriter";
 import { useAccount } from "./Account";
 import { readProfile } from "../lib/match";
 import {
@@ -32,7 +33,7 @@ export async function access(body: object) {
   return { error: "Unable to connect. Please try again." };
 }
 
-type Posting = Job & { url: string };
+type Posting = Job & { url: string; description: string };
 type SavedDraft = { subject: string; body: string };
 const blankThread: Thread = { sent: [], lastFact: "", closed: false };
 
@@ -132,6 +133,7 @@ function ThreadReview({ storageKey, copy }: { storageKey: string; copy: (s: stri
 
 export function Draft({ job, back }: { job: Posting; back: () => void }) {
   const { user } = useAccount();
+  const [usePlaybook, setPlaybook] = useState(true);
   const [channel, select] = useState<Channel>("Cold email");
   const [address, recipient] = useState("");
   const [target, person] = useState("");
@@ -224,198 +226,220 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
           ))}
         </select>
       </label>
-      {!saved ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            attempt(true);
-            if (issues.length) return;
-            persist(draft);
+      {!saved && !cover && (
+        <div className="composeChoice" role="group" aria-label="Writing mode">
+          <button type="button" aria-pressed={usePlaybook} onClick={() => setPlaybook(true)}>
+            Playbook
+          </button>
+          <button type="button" aria-pressed={!usePlaybook} onClick={() => setPlaybook(false)}>
+            Write manually
+          </button>
+        </div>
+      )}
+      <div hidden={!!saved || cover || !usePlaybook}>
+        <PlaybookWriter
+          job={job}
+          channel={channel === "Cover letter" ? "Cold email" : channel}
+          save={(result) => {
+            persist(result);
             focus();
           }}
-        >
-          {!cover && (
-            <>
-              <div className="draftPair">
-                <label>
-                  Recipient’s first name
-                  <input
-                    value={input.contact}
-                    onChange={(e) => change("contact", e.target.value)}
-                    placeholder="First name, if known"
-                  />
-                </label>
-                <label>
-                  Write to
-                  <select
-                    value={purpose}
-                    onChange={(e) => {
-                      choose(e.target.value);
-                      change(
-                        "question",
-                        e.target.value === "Employee"
-                          ? "Would you feel comfortable referring me for this role?"
-                          : e.target.value === "Founder"
-                            ? "Is this something your team is working on?"
-                            : "Is this the kind of problem the role would cover?",
-                      );
-                    }}
-                  >
-                    <option>Hiring manager</option>
-                    <option>Founder</option>
-                    <option>Employee</option>
-                  </select>
-                </label>
-              </div>
-              <small>
-                For a small startup, try the founder. For a larger team, look for the person you’d report
-                to.
-              </small>
-              {email && (
-                <label>
-                  Subject
-                  <input
-                    required
-                    maxLength={100}
-                    value={input.subject}
-                    onChange={(e) => change("subject", e.target.value)}
-                    placeholder="Payments engineer, your new retry flow"
-                  />
-                  <small>3–8 words. Name your role or skill and one specific detail.</small>
-                </label>
-              )}
-            </>
-          )}
-          <label>
-            {cover ? "Why this role?" : "What did you notice about " + job.company + "?"}
-            <textarea
-              required
-              maxLength={600}
-              rows={2}
-              value={input.hook}
-              onChange={(e) => change("hook", e.target.value)}
-              placeholder={
-                cover
-                  ? "Why this company and team?"
-                  : "One thing you tried, read or noticed in their product or a recent post."
-              }
-            />
-          </label>
-          {!cover && (
-            <small>
-              <a className="textLink" target="_blank" rel="noreferrer" href={job.url}>
-                Read the job posting
-              </a>{" "}
-              for a concrete detail.{" "}
-              {note ? "Give them a reason to connect. Save questions for later." : ""}
-            </small>
-          )}
-          {!note && (
-            <>
-              <label>
-                {cover ? "A relevant achievement" : "What have you done that relates to it?"}
-                <textarea
-                  rows={3}
-                  required
-                  maxLength={1100}
-                  value={input.proof}
-                  onChange={(e) => change("proof", e.target.value)}
-                  placeholder="Describe what you built or changed and the result. Include a real number if you have one."
-                />
-              </label>
-              {!cover && (
-                <>
+        />
+      </div>
+      {!saved ? (
+        usePlaybook && !cover ? null : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              attempt(true);
+              if (issues.length) return;
+              persist(draft);
+              focus();
+            }}
+          >
+            {!cover && (
+              <>
+                <div className="draftPair">
                   <label>
-                    Proof link
+                    Recipient’s first name
                     <input
-                      type="url"
-                      value={input.link}
-                      onChange={(e) => change("link", e.target.value)}
-                      placeholder="https://…"
-                    />
-                    <small>
-                      Use one public project or portfolio link. A measured result also works.
-                    </small>
-                  </label>
-                  <label>
-                    One question
-                    <input
-                      required
-                      maxLength={160}
-                      value={input.question}
-                      onChange={(e) => change("question", e.target.value)}
+                      value={input.contact}
+                      onChange={(e) => change("contact", e.target.value)}
+                      placeholder="First name, if known"
                     />
                   </label>
-                </>
-              )}
-              <div className="draftPair">
-                <label>
-                  Your name
-                  <input
-                    required
-                    autoComplete="name"
-                    value={input.name}
-                    onChange={(e) => change("name", e.target.value)}
-                  />
-                </label>
-                {(email || cover) && (
                   <label>
-                    Role or area
+                    Write to
+                    <select
+                      value={purpose}
+                      onChange={(e) => {
+                        choose(e.target.value);
+                        change(
+                          "question",
+                          e.target.value === "Employee"
+                            ? "Would you feel comfortable referring me for this role?"
+                            : e.target.value === "Founder"
+                              ? "Is this something your team is working on?"
+                              : "Is this the kind of problem the role would cover?",
+                        );
+                      }}
+                    >
+                      <option>Hiring manager</option>
+                      <option>Founder</option>
+                      <option>Employee</option>
+                    </select>
+                  </label>
+                </div>
+                <small>
+                  For a small startup, try the founder. For a larger team, look for the person you’d
+                  report to.
+                </small>
+                {email && (
+                  <label>
+                    Subject
                     <input
                       required
-                      value={input.role}
-                      onChange={(e) => change("role", e.target.value)}
+                      maxLength={100}
+                      value={input.subject}
+                      onChange={(e) => change("subject", e.target.value)}
+                      placeholder="Payments engineer, your new retry flow"
                     />
+                    <small>3–8 words. Name your role or skill and one specific detail.</small>
                   </label>
                 )}
-              </div>
-            </>
-          )}
-          {!cover && (
-            <details>
-              <summary>Shared background and personal style</summary>
-              <label>
-                What do you have in common?
-                <input
-                  value={input.common}
-                  onChange={(e) => change("common", e.target.value)}
-                  placeholder="A real connection, community or past workplace"
-                />
-              </label>
-              <label>
-                Recipient’s public profile
-                <input
-                  type="url"
-                  value={target}
-                  onChange={(e) => person(e.target.value)}
-                  placeholder="https://…"
-                />
-              </label>
-              <label>
-                How do you usually start a message?
-                <textarea
-                  rows={2}
-                  value={input.voice}
-                  onChange={(e) => change("voice", e.target.value)}
-                  placeholder="Paste a short sample in your own words."
-                />
-                <small>We match your greeting and keep your wording for the rest.</small>
-              </label>
-            </details>
-          )}
-          <div className="draftCheck">
-            <strong>{countLabel(channel, current.body)}</strong>
-            {submitted && issues.length > 0 && (
-              <ul role="alert">
-                {issues.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
+              </>
             )}
-            <small>Free and saved in this browser. Nothing is sent automatically.</small>
-            <button className="btn dark">Create draft</button>
-          </div>
-        </form>
+            <label>
+              {cover ? "Why this role?" : "What did you notice about " + job.company + "?"}
+              <textarea
+                required
+                maxLength={600}
+                rows={2}
+                value={input.hook}
+                onChange={(e) => change("hook", e.target.value)}
+                placeholder={
+                  cover
+                    ? "Why this company and team?"
+                    : "One thing you tried, read or noticed in their product or a recent post."
+                }
+              />
+            </label>
+            {!cover && (
+              <small>
+                <a className="textLink" target="_blank" rel="noreferrer" href={job.url}>
+                  Read the job posting
+                </a>{" "}
+                for a concrete detail.{" "}
+                {note ? "Give them a reason to connect. Save questions for later." : ""}
+              </small>
+            )}
+            {!note && (
+              <>
+                <label>
+                  {cover ? "A relevant achievement" : "What have you done that relates to it?"}
+                  <textarea
+                    rows={3}
+                    required
+                    maxLength={1100}
+                    value={input.proof}
+                    onChange={(e) => change("proof", e.target.value)}
+                    placeholder="Describe what you built or changed and the result. Include a real number if you have one."
+                  />
+                </label>
+                {!cover && (
+                  <>
+                    <label>
+                      Proof link
+                      <input
+                        type="url"
+                        value={input.link}
+                        onChange={(e) => change("link", e.target.value)}
+                        placeholder="https://…"
+                      />
+                      <small>
+                        Use one public project or portfolio link. A measured result also works.
+                      </small>
+                    </label>
+                    <label>
+                      One question
+                      <input
+                        required
+                        maxLength={160}
+                        value={input.question}
+                        onChange={(e) => change("question", e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
+                <div className="draftPair">
+                  <label>
+                    Your name
+                    <input
+                      required
+                      autoComplete="name"
+                      value={input.name}
+                      onChange={(e) => change("name", e.target.value)}
+                    />
+                  </label>
+                  {(email || cover) && (
+                    <label>
+                      Role or area
+                      <input
+                        required
+                        value={input.role}
+                        onChange={(e) => change("role", e.target.value)}
+                      />
+                    </label>
+                  )}
+                </div>
+              </>
+            )}
+            {!cover && (
+              <details>
+                <summary>Shared background and personal style</summary>
+                <label>
+                  What do you have in common?
+                  <input
+                    value={input.common}
+                    onChange={(e) => change("common", e.target.value)}
+                    placeholder="A real connection, community or past workplace"
+                  />
+                </label>
+                <label>
+                  Recipient’s public profile
+                  <input
+                    type="url"
+                    value={target}
+                    onChange={(e) => person(e.target.value)}
+                    placeholder="https://…"
+                  />
+                </label>
+                <label>
+                  How do you usually start a message?
+                  <textarea
+                    rows={2}
+                    value={input.voice}
+                    onChange={(e) => change("voice", e.target.value)}
+                    placeholder="Paste a short sample in your own words."
+                  />
+                  <small>We match your greeting and keep your wording for the rest.</small>
+                </label>
+              </details>
+            )}
+            <div className="draftCheck">
+              <strong>{countLabel(channel, current.body)}</strong>
+              {submitted && issues.length > 0 && (
+                <ul role="alert">
+                  {issues.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              )}
+              <small>Free and saved in this browser. Nothing is sent automatically.</small>
+              <button className="btn dark">Create draft</button>
+            </div>
+          </form>
+        )
       ) : (
         <>
           {email && (
