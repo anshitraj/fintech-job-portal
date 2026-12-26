@@ -3,6 +3,39 @@
   padding: 38px 0 84px;
   min-height: 80vh;
 }
+.evidenceList {
+  list-style: none;
+  padding: 0;
+  border-block: 1px solid var(--edge);
+  margin: 18px 0;
+}
+.evidenceList li {
+  display: grid;
+  gap: 7px;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.evidenceList li + li {
+  border-top: 1px solid var(--edge);
+}
+.evidenceList strong {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.evidenceList small {
+  color: #126249;
+  font-weight: 550;
+}
+.evidenceList .gapNote {
+  color: #93530b;
+}
+.modal .evidenceList p {
+  font-size: 14px;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .extraSource p {
   white-space: pre-wrap;
   max-height: 150px;

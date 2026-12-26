@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Download } from "lucide-react";
 import { Modal } from "./Modal";
 import { type Resume, type Section, review, labels, sections } from "../lib/resume";
+import type { Evidence } from "../lib/ai-tailor";
 import { type Cut, removeLines } from "../lib/rework";
 import type { SourceText } from "../lib/read-document";
 import { keywords } from "../lib/match";
@@ -110,11 +111,15 @@ export function Paste({
 export function Changes({
   cv,
   draft,
+  evidence,
+  skipped,
   apply,
   close,
 }: {
   cv: Resume;
   draft: Resume;
+  evidence?: Evidence[];
+  skipped?: number;
   apply: (next: Resume) => void;
   close: () => void;
 }) {
@@ -123,7 +128,42 @@ export function Changes({
   return (
     <Modal title="Review changes" close={close} wide>
       <h2>Review changes</h2>
-      <p>Choose the changes to keep. Confirm the wording still describes what you did.</p>
+      {evidence && (
+        <>
+          <h3>What your resume shows</h3>
+          <p>
+            Compare the employer’s words with the closest examples Gemini found in your resume. Check
+            that each example covers the requirement.
+          </p>
+          <ul className="evidenceList">
+            {evidence.map((item) => (
+              <li key={item.requirement}>
+                <strong>“{item.requirement}”</strong>
+                {item.source && item.section ? (
+                  <>
+                    <small>{labels[item.section]} · Original</small>
+                    <p>{item.source}</p>
+                  </>
+                ) : (
+                  <small className="gapNote">No clear example · Add one only if you have it.</small>
+                )}
+              </li>
+            ))}
+          </ul>
+          {!!skipped && (
+            <p>
+              We left out {skipped} {skipped === 1 ? "suggestion" : "suggestions"} that didn’t pass our
+              checks.
+            </p>
+          )}
+          {changed.length > 0 && <h3>Proposed edits</h3>}
+        </>
+      )}
+      <p>
+        {changed.length
+          ? "Choose the changes to keep. Confirm the wording still describes what you did."
+          : "Your resume is unchanged. No rework used."}
+      </p>
       {changed.map((k) => (
         <div className="editBlock" key={k}>
           <label className="checkRow">
@@ -136,23 +176,27 @@ export function Changes({
             />
             {labels[k]}
           </label>
-          <details>
-            <summary>Original</summary>
-            <p>{cv[k]}</p>
-          </details>
+          {!!cv[k].trim() && (
+            <details open={!!evidence}>
+              <summary>Original</summary>
+              <p>{cv[k]}</p>
+            </details>
+          )}
           <p>{draft[k]}</p>
         </div>
       ))}
       <div className="toolLinks">
-        <button
-          className="btn blue"
-          disabled={!selected.length}
-          onClick={() => apply({ ...cv, ...Object.fromEntries(selected.map((k) => [k, draft[k]])) })}
-        >
-          Keep selected changes
-        </button>
+        {changed.length > 0 && (
+          <button
+            className="btn blue"
+            disabled={!selected.length}
+            onClick={() => apply({ ...cv, ...Object.fromEntries(selected.map((k) => [k, draft[k]])) })}
+          >
+            Keep selected changes
+          </button>
+        )}
         <button className="btn plain" onClick={close}>
-          Keep original
+          {changed.length ? "Keep original" : "Done"}
         </button>
       </div>
     </Modal>

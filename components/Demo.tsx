@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Check, Mail, Copy, PenLine } from "lucide-react";
 
 const example = {
-  subject: "Payments engineer at Northline",
+  subject: "Payments engineer, an idea for checkout retries",
   intro:
     "I’ve used Northline to collect payments from clients in three countries. The currency preview has saved me a few awkward emails about fees.",
   proof: "At my last job, I rebuilt checkout retries and cut duplicate charges by 38%.",

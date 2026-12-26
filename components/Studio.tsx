@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft, ArrowUpRight, Download, Upload, Wand2, Undo2 } from "lucide-react";
+import { Modal } from "./Modal";
+import { type Evidence } from "../lib/ai-tailor";
 import { access } from "./Draft";
 import { plans, type Tier } from "../lib/plans";
 import { date } from "../lib/types";
@@ -50,6 +52,7 @@ export function Studio({
   email,
   job,
   tier,
+  ai,
   auto,
   count,
   unavailable,
@@ -61,6 +64,7 @@ export function Studio({
   email: string;
   job?: Target;
   tier?: Tier;
+  ai: boolean;
   auto: boolean;
   count: number;
   unavailable: boolean;
@@ -74,7 +78,9 @@ export function Studio({
   const [layout, arrange] = useState<Layout>("experience");
   const [pages, limit] = useState(1);
   const [paste, pasting] = useState<SourceText>();
-  const [draft, propose] = useState<Resume>();
+  const [draft, propose] = useState<{ draft: Resume; evidence?: Evidence[]; skipped?: number }>();
+  const [confirmAI, askAI] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [overflow, reviewFit] = useState<Overflow>();
   const [proof, preview] = useState<Proof>();
   const [backup, save] = useState<Resume>();
@@ -131,10 +137,15 @@ export function Studio({
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     notice("PDF ready. Review your download before sharing.");
   }
-  async function generate(action: "pdf" | "tailor" | "auto" | "preview", value = cv, target = pages) {
+  async function generate(
+    action: "pdf" | "tailor" | "tailor-ai" | "auto" | "preview",
+    value = cv,
+    target = pages,
+  ) {
     if (!value.name.trim() || !/^\S+@[^\s@]+\.[^\s@]+$/.test(value.email.trim()))
       return notice("Check the name and email address first.");
     run(true);
+    setGenerating(action === "tailor-ai");
     notice("");
     stage("");
     try {
@@ -157,12 +168,12 @@ export function Studio({
         } else notice(detail.error);
         return;
       }
-      if (action === "tailor") {
+      if (action === "tailor" || action === "tailor-ai") {
         const data = await response.json();
         if (data.unchanged)
           return notice("Your current skills and bullet order already fit this role. No rework used.");
         update(data.remaining);
-        propose(data.draft);
+        propose(data);
         return;
       }
       const blob = await response.blob();
@@ -195,6 +206,7 @@ export function Studio({
       notice("The studio couldn’t complete your request. Please retry.");
     } finally {
       run(false);
+      setGenerating(false);
     }
   }
   const length = Object.values(cv).join(" ").trim().split(/\s+/).filter(Boolean).length;
@@ -449,12 +461,16 @@ export function Studio({
                   {job ? (
                     <button
                       className="btn blue"
-                      title="Uses one rework if changes are suggested"
+                      title={
+                        ai
+                          ? "Review with Google Gemini"
+                          : "Basic tailoring prioritizes existing skills and achievements"
+                      }
                       disabled={!left || busy}
-                      onClick={() => generate("tailor")}
+                      onClick={() => (ai ? askAI(true) : generate("tailor"))}
                     >
                       <Wand2 size={16} />
-                      Tailor to job · {left} left
+                      {ai ? "Tailor with AI" : "Tailor to job"} · {left} left
                     </button>
                   ) : (
                     <a href="/jobs" className="textLink">
@@ -479,7 +495,11 @@ export function Studio({
             )}
             {(status || busy) && (
               <p role="status" className="statusNote">
-                {busy ? "Working…" : status}
+                {generating
+                  ? "Gemini is comparing your resume with the job description…"
+                  : busy
+                    ? "Working…"
+                    : status}
               </p>
             )}
             {!tier && <small>Sample resume · Fictional applicant</small>}
@@ -499,7 +519,44 @@ export function Studio({
         </div>
       </div>
       {paste && <Paste source={paste} close={() => pasting(undefined)} add={parse} />}
-      {draft && <Changes cv={cv} draft={draft} apply={replace} close={() => propose(undefined)} />}
+      {confirmAI && job && (
+        <Modal title="Tailor with Gemini" close={() => askAI(false)}>
+          <h2>Tailor with Gemini</h2>
+          <p>
+            Compare your experience with the {job.title} posting at {job.company}. Review the supporting
+            evidence, gaps and proposed edits before keeping any changes.
+          </p>
+          <p>
+            Google Vertex AI will receive the job description and your resume sections. We exclude the
+            contact fields. Remove sensitive details from the remaining text first.
+          </p>
+          <p>
+            Either option uses one rework if it suggests edits, even if you decline them. Basic tailoring
+            runs without sharing text with Google.
+          </p>
+          <div className="toolLinks">
+            <button
+              className="btn blue"
+              onClick={() => {
+                askAI(false);
+                generate("tailor-ai");
+              }}
+            >
+              Continue with Gemini
+            </button>
+            <button
+              className="btn plain"
+              onClick={() => {
+                askAI(false);
+                generate("tailor");
+              }}
+            >
+              Use basic tailoring
+            </button>
+          </div>
+        </Modal>
+      )}
+      {draft && <Changes cv={cv} {...draft} apply={replace} close={() => propose(undefined)} />}
       {overflow && (
         <FitReview
           result={overflow}

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "../../lib/auth";
 import { membership, remaining } from "../../lib/membership";
 import { findJob } from "../../lib/catalog";
+import { vertexConfig } from "../../lib/vertex";
 import { Studio } from "../../components/Studio";
 export const metadata = { title: "Resume studio | Fintech Jobs", robots: { index: false } };
 export default async function Page({
@@ -26,6 +27,7 @@ export default async function Page({
           ? { id: job.id, title: job.title, skills: job.skills, url: job.url, company: job.company }
           : undefined
       }
+      ai={!!(plan && job?.description?.trim() && vertexConfig())}
       tier={plan?.tier}
       until={plan?.until}
       billing={!!plan?.subscription}

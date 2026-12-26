@@ -93,6 +93,7 @@ export function Dashboard() {
     [local, account.headline],
   );
   const stages = useMemo(() => new Map(account.saved.map((x) => [x.job, x.stage])), [account.saved]);
+  const updated = useMemo(() => new Map(account.saved.map((x) => [x.job, x.updated])), [account.saved]);
   const ranked = useMemo(() => {
     const list = [];
     for (const job of data?.jobs || []) {
@@ -111,8 +112,10 @@ export function Dashboard() {
       if (terms.length && !weight && view === "Jobs") continue;
       list.push({ job, weight, stage, match: terms.length ? overlap(job, terms).percent : 0 });
     }
+    if (view === "Tracker")
+      return list.sort((a, b) => (updated.get(b.job.id) ?? 0) - (updated.get(a.job.id) ?? 0));
     return list.sort((a, b) => b.match - a.match || b.weight - a.weight);
-  }, [data, view, stages, query, terms]);
+  }, [data, view, stages, query, terms, updated]);
   const current = ranked.find((r) => r.job.id === selected)?.job || ranked[0]?.job;
   const job =
     dialog === "job" && selected ? data?.jobs.find((j) => j.id === selected) || current : current;
@@ -218,7 +221,9 @@ export function Dashboard() {
                     ? terms.length
                       ? "Ranked by your skills and role."
                       : "Add skills to personalize your matches."
-                    : "Active postings in your account."}
+                    : view === "Tracker"
+                      ? "Active postings by last stage update. Opening a job doesn’t mark it as applied."
+                      : "Active postings in your account."}
                 </p>
               </div>
               <button className="btn blue" onClick={edit}>
@@ -266,9 +271,11 @@ export function Dashboard() {
                     <strong>{j.title}</strong>
                     <small>{[j.company, j.location, j.mode].filter(Boolean).join(" · ")}</small>
                     <small>
-                      {j.posted
-                        ? "Posted " + since(j.posted, Date.now())
-                        : "First seen " + since(j.first, Date.now())}{" "}
+                      {view === "Tracker" && updated.has(j.id)
+                        ? "Updated " + since(updated.get(j.id)!, Date.now())
+                        : j.posted
+                          ? "Posted " + since(j.posted, Date.now())
+                          : "First seen " + since(j.first, Date.now())}{" "}
                       {stage && <b>{stage}</b>}
                     </small>
                   </span>

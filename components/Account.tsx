@@ -6,7 +6,7 @@ type Profile = {
   user: null | { id: string; name: string; email: string };
   providers: { google: boolean; linkedin: boolean };
   headline: string;
-  saved: { job: string; stage: string }[];
+  saved: { job: string; stage: string; updated: number }[];
 };
 const initial: Profile = {
   user: null,
@@ -84,7 +84,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     set((old) => ({
       ...old,
       saved: [
-        ...(status === "remove" ? [] : [{ job, stage: status }]),
+        ...(status === "remove" ? [] : [{ job, stage: status, updated: Date.now() }]),
         ...old.saved.filter((s) => s.job !== job),
       ],
     }));

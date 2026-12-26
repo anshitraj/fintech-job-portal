@@ -3,6 +3,67 @@
   font-weight: 540;
   white-space: nowrap;
 }
+.drawer .outreach h2 {
+  margin-top: 18px;
+}
+.drawer .outreach .draftPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.drawer .outreach .draftPair label {
+  margin: 0;
+  min-width: 0;
+}
+.drawer .outreach select {
+  margin-top: 8px;
+  min-height: 49px;
+}
+.drawer .outreach small {
+  display: block;
+  color: #535f73;
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 400;
+  margin-top: 6px;
+}
+.drawer .outreach details,
+.threadReview,
+.draftCheck {
+  border-top: 1px solid var(--edge);
+  padding-top: 18px;
+  margin-top: 20px;
+}
+.drawer .outreach summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+}
+.draftCheck {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  font-size: 14px;
+}
+.draftCheck ul {
+  padding: 12px 14px 12px 29px;
+  color: #833c1b;
+  background: #fff5e9;
+  line-height: 1.6;
+  width: 100%;
+  border-radius: 6px;
+}
+.undoSent {
+  margin-left: 14px;
+}
+@media (max-width: 520px) {
+  .drawer .outreach .draftPair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
 .signLink:hover {
   color: var(--blue);
 }

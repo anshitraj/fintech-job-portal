@@ -10,7 +10,7 @@ export async function GET() {
   const headline =
     db.prepare("SELECT headline FROM profiles WHERE owner=?").get(user.id)?.headline || "";
   const saved = db
-    .prepare("SELECT job,stage FROM tracker WHERE owner=? ORDER BY updated DESC")
+    .prepare("SELECT job,stage,updated FROM tracker WHERE owner=? ORDER BY updated DESC")
     .all(user.id);
   return Response.json(
     { providers, user: { id: user.id, name: user.name, email: user.email }, headline, saved },

@@ -1,9 +1,11 @@
 import { currentUser } from "../../../lib/auth";
-import { membership, consume, remaining } from "../../../lib/membership";
+import { membership, consume, remaining, reserveAI } from "../../../lib/membership";
 import { readResume } from "../../../lib/resume";
 import { rework, suggestCuts } from "../../../lib/rework";
 import { typesetter } from "../../../lib/pdf.mjs";
 import { findJob } from "../../../lib/catalog";
+import { vertexConfig } from "../../../lib/vertex";
+import { tailorWithGemini } from "../../../lib/ai-tailor";
 export async function POST(req: Request) {
   const fail = (error: string, status: number) => Response.json({ error }, { status });
   if (
@@ -23,9 +25,34 @@ export async function POST(req: Request) {
       "Include a name, email and at least one experience, project or education entry. Check the length of imported fields.",
       400,
     );
-  if (body.action === "tailor") {
+  if (body.action === "tailor" || body.action === "tailor-ai") {
     const job = typeof body.job === "string" && findJob(body.job);
     if (!job) return fail("This role is unavailable. Choose another job.", 410);
+    if (body.action === "tailor-ai") {
+      const config = vertexConfig();
+      if (!config) return fail("AI tailoring is unavailable. You can still use basic tailoring.", 503);
+      if (!job.description?.trim())
+        return fail("This posting has no job description. Choose another job.", 422);
+      const finish = reserveAI(user.id, plan.tier);
+      if (!finish)
+        return fail("A review is running or your limit has been reached. Try again later.", 429);
+      let result;
+      try {
+        result = await tailorWithGemini(cv, job, config);
+      } catch {
+        finish(false);
+        return fail(
+          "Gemini couldn’t provide a usable review. No rework used. Retry or choose basic tailoring.",
+          502,
+        );
+      }
+      const changed = JSON.stringify(cv) !== JSON.stringify(result.draft);
+      finish(changed);
+      return Response.json(
+        { ...result, remaining: remaining(user.id, plan.tier) },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     const draft = readResume(rework(cv, job));
     if (!draft) return fail("Shorten the summary or skills before tailoring.", 400);
     if (JSON.stringify(cv) === JSON.stringify(draft)) return Response.json({ unchanged: true });
