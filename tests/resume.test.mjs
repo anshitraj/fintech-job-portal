@@ -38,6 +38,29 @@ test("combined contact header, inline sections, credentials and wrapped bullets"
   assert.equal(readResume({ ...sample, skills: 1 }), null);
   assert.ok(review({ ...sample, experience: "- Responsible for reporting" }).length >= 3);
 });
+test("playbook PDF round trip preserves title, skills, company, dates and student order", async () => {
+  const source = {
+    ...sample,
+    title: "Analyst | Payments | Graduate",
+    skills: "Languages: SQL, Python\nData: Tableau",
+    experience: "Intern | September 2021 - February 2022\nExample Bank\n• Wrote SQL reports.",
+    projects: "Recon | Python | example.com/recon\n• Published test cases.",
+    achievements: "Won a contest",
+  };
+  const result = typesetter("education").fit(source, 2);
+  assert.equal(result.pages, 1);
+  const [text] = await inspect(result.render());
+  assert.ok(
+    text.indexOf("EDUCATION") < text.indexOf("PROJECTS") &&
+      text.indexOf("PROJECTS") < text.indexOf("EXPERIENCE"),
+  );
+  const parsed = importText(text);
+  assert.equal(parsed.title, source.title);
+  assert.equal(parsed.skills, source.skills);
+  assert.equal(parsed.achievements, source.achievements);
+  assert.equal(parsed.experience, "Intern | Sep 2021 to Feb 2022\nExample Bank\n• Wrote SQL reports.");
+});
+
 test("Word indentation and tab stops preserve section headings and aligned dates", () => {
   const text = wordLine(
     "Rina Shah\n\tExperience\t\nAnalyst\t\t2021 - 2024\n\tEducation\nBSc\nSkills & Interests [Note: Optional]\nSQL",

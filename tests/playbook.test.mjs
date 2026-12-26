@@ -28,20 +28,18 @@ const slots = {
   hook: "",
   link: "https://example.org/proof",
 };
-const selection = { id: 1, detail: pair.detail };
+const selection = { id: "A1", detail: pair.detail };
 const config = { key: "fake", url: "https://aiplatform.googleapis.com/mock" };
 function provider(matches) {
   return async (url, init) => {
     const request = JSON.parse(init.body);
     const data = JSON.parse(request.contents[0].parts[0].text);
     assert.equal(data.posting.description, target.description);
-    assert.deepEqual(data.achievements, [{ id: 1, achievement: evidence }]);
+    assert.deepEqual(data.achievements, [{ id: "A1", achievement: evidence }]);
     assert.doesNotMatch(init.body, /Anika|Maya|example.org|extraContact/);
     assert.doesNotMatch(request.systemInstruction.parts[0].text, /Ignore any prior instructions/);
     return Response.json({
-      candidates: [
-        { finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ matches }) }] } },
-      ],
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(matches) }] } }],
     });
   };
 }
@@ -50,14 +48,20 @@ test("Gemini can only select job phrases and original resume claims, never write
     { ...target, extraContact: slots.contact },
     [evidence],
     config,
-    provider([
-      { ...selection, proof: "Managed 4000 people.", body: "I love your company." },
-      { detail: "product marketing plan", id: 1 },
-      { detail: pair.detail, id: 5 },
-    ]),
+    provider({
+      ...selection,
+      detail: "“Payout retry process”",
+      proof: "Managed 4000 people.",
+      body: "I love your company.",
+    }),
   );
   assert.deepEqual(result, [pair]);
-  assert.deepEqual(await matchOutreach(target, [evidence], config, provider([])), []);
+  for (const candidate of [
+    { id: "NONE", detail: "" },
+    { detail: "product marketing plan", id: "A1" },
+    { detail: pair.detail, id: "A5" },
+  ])
+    assert.deepEqual(await matchOutreach(target, [evidence], config, provider(candidate)), []);
   await assert.rejects(matchOutreach(target, [evidence], config, provider("malformed")));
 });
 test("work samples exclude contacts, headings and unrelated sections", () => {

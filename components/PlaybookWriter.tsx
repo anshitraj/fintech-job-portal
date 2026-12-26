@@ -119,6 +119,7 @@ export function PlaybookWriter({
       });
       const data = await response.json();
       if (!response.ok) {
+        if (response.status === 422) setManual(true);
         fail(data.error || "Couldn’t match this role.");
         return;
       }

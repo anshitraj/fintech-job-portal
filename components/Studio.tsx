@@ -1,6 +1,9 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft, ArrowUpRight, Download, Upload, Wand2, Undo2 } from "lucide-react";
+import { AddEntry, PostingPicker, type Entry } from "./ResumeGuide";
+import { levels, groupSkills, type Level } from "../lib/resume-playbook";
+import { type Job } from "../lib/types";
 import { Modal } from "./Modal";
 import { type Evidence } from "../lib/ai-tailor";
 import { access } from "./Draft";
@@ -22,14 +25,16 @@ import { Review, Changes, PdfPreview, Paste, FitReview, type Proof, type Overflo
 type Target = { title: string; company: string; skills: string; url: string; id: string };
 const hints: Resume = {
   name: "Full name",
+  title: "Professional title · Role | Focus | Level",
+  achievements: "Achievements, awards or publications",
   email: "Email",
   phone: "Phone",
   location: "City and country",
-  link: "LinkedIn or website",
+  link: "LinkedIn, GitHub or portfolio URLs",
   skills: "Skills, separated by commas",
-  summary: "Professional summary",
+  summary: "Summary · Optional, 2–3 lines",
   experience: "Experience",
-  education: "Education",
+  education: "Education · Degree, school, years and optional GPA",
   projects: "Projects",
   certifications: "Certifications",
   additional: "Additional information",
@@ -37,12 +42,13 @@ const hints: Resume = {
 const example = {
   ...empty,
   name: "Asha Mehta",
+  title: "Payments analyst | SQL, reconciliation | Early career",
   email: "asha@example.com",
   location: "Bengaluru, India",
   summary: "Payments analyst with experience in settlement reconciliation and merchant reporting.",
   skills: "SQL, Python, Tableau, Risk analysis",
   experience:
-    "Payments analyst · Example Bank · 2023 – Present:\n• Reconciled merchant settlements across three payment rails.\n• Built SQL checks to identify delayed transfers.",
+    "Payments analyst | Sep 2025 to Present\nExample Bank, Bengaluru\n• Reconciled merchant settlements across three payment rails.\n• Built SQL checks to identify delayed transfers.",
   projects: "Merchant risk dashboard:\n• Visualized chargeback trends by merchant category.",
   education: "B.Com. · Finance · 2023",
 };
@@ -75,6 +81,10 @@ export function Studio({
   const [busy, run] = useState(false);
   const [status, notice] = useState("");
   const [left, update] = useState(count);
+  const [entry, openEntry] = useState<Entry>();
+  const [level, setLevel] = useState<Level>("unset");
+  const [targets, selectTargets] = useState<Pick<Job, "id" | "title" | "company" | "skills">[]>([]);
+  const [master, keepMaster] = useState<Resume>();
   const [layout, arrange] = useState<Layout>("experience");
   const [pages, limit] = useState(1);
   const [paste, pasting] = useState<SourceText>();
@@ -88,14 +98,27 @@ export function Studio({
   const [mode, choose] = useState(auto);
   const file = useRef<HTMLInputElement>(null);
   const key = "cv:" + id;
+  const masterKey = "master:" + id;
+  function markMaster(value: Resume) {
+    keepMaster(value);
+    sessionStorage.setItem(masterKey, JSON.stringify(value));
+  }
   useEffect(() => {
     if (tier) {
+      const prefs = JSON.parse(sessionStorage.getItem("resumePrefs:" + id) || "null");
+      if (prefs && Object.hasOwn(levels, prefs.level)) {
+        setLevel(prefs.level);
+        arrange(prefs.level === "student" ? "education" : "experience");
+        limit(prefs.level === "experienced" && prefs.pages === 2 ? 2 : 1);
+      }
+      const original = sessionStorage.getItem(masterKey);
+      if (original) keepMaster({ ...empty, ...JSON.parse(original) });
       const last = sessionStorage.getItem(key);
       if (last) set({ ...empty, ...JSON.parse(last) });
     }
     if (job) sessionStorage.setItem("studioTarget", location.pathname + location.search);
     else sessionStorage.removeItem("studioTarget");
-  }, [key, tier, job]);
+  }, [key, tier, job, id, masterKey]);
   function change(value: Resume) {
     set(value);
     stage("");
@@ -112,6 +135,7 @@ export function Studio({
   function parse(text: string) {
     const imported = importText(text);
     replace(imported);
+    if (!master) markMaster(imported);
     pasting(undefined);
     notice("Review all fields before exporting. Some headings, dates and columns can be misread.");
   }
@@ -132,7 +156,7 @@ export function Studio({
   function download(blob: Blob) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "Resume-" + cv.name.replace(/[^\p{L}\p{N}]+/gu, "-") + ".pdf";
+    a.download = cv.name.trim().replace(/[^\p{L}\p{N}]+/gu, "-") + "-Resume.pdf";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     notice("PDF ready. Review your download before sharing.");
@@ -157,6 +181,8 @@ export function Studio({
           job: job?.id,
           action: action === "preview" ? "pdf" : action,
           layout,
+          level,
+          targets: targets.map((t) => t.id),
           pages: target,
         }),
       });
@@ -375,10 +401,12 @@ export function Studio({
                         className="textLink"
                         disabled={busy}
                         onClick={() => {
-                          if (confirm("Clear this tab’s resume?")) {
+                          if (confirm("Clear this tab’s resume and master copy?")) {
                             change({ ...empty, name, email });
                             save(undefined);
                             sessionStorage.removeItem(key);
+                            keepMaster(undefined);
+                            sessionStorage.removeItem(masterKey);
                           }
                         }}
                       >
@@ -389,28 +417,48 @@ export function Studio({
                       Files are read on this device. Your text goes to the server only for tailoring, PDF
                       preview, export or auto-apply.
                     </p>
+                    <PostingPicker
+                      primary={job}
+                      targets={targets}
+                      select={selectTargets}
+                      disabled={busy}
+                    />
                     <div className="layoutOptions">
                       <label>
-                        Section order
+                        Experience level
                         <select
-                          value={layout}
+                          value={level}
                           disabled={busy}
                           onChange={(e) => {
-                            arrange(e.target.value as Layout);
+                            const next = e.target.value as Level;
+                            setLevel(next);
+                            arrange(next === "student" ? "education" : "experience");
+                            limit(1);
                             stage("");
+                            sessionStorage.setItem(
+                              "resumePrefs:" + id,
+                              JSON.stringify({ level: next, pages: 1 }),
+                            );
                           }}
                         >
-                          <option value="experience">Experience first</option>
-                          <option value="education">Education first</option>
+                          {Object.entries(levels).map(([key, label]) => (
+                            <option key={key} value={key}>
+                              {label}
+                            </option>
+                          ))}
                         </select>
                       </label>
                       <label>
                         Page limit
                         <select
                           value={pages}
-                          disabled={busy}
+                          disabled={busy || level !== "experienced"}
                           onChange={(e) => {
                             limit(Number(e.target.value));
+                            sessionStorage.setItem(
+                              "resumePrefs:" + id,
+                              JSON.stringify({ level, pages: Number(e.target.value) }),
+                            );
                             stage("");
                           }}
                         >
@@ -419,9 +467,99 @@ export function Studio({
                         </select>
                       </label>
                     </div>
-                    {fields.map((field) => (
-                      <label key={field}>
-                        {hints[field]}
+                    <small>
+                      {level === "unset"
+                        ? "Choose a level to set section order and length."
+                        : level === "student"
+                          ? "Education and projects come first."
+                          : "Experience comes first."}{" "}
+                      {level === "experienced"
+                        ? "Allow a second page only for relevant work."
+                        : level === "unset"
+                          ? ""
+                          : "One page for under five years of experience."}
+                    </small>
+                    <details className="targetList">
+                      <summary>Master resume {master ? "· saved in this tab" : ""}</summary>
+                      <p>Keep a complete copy before making changes for a particular job.</p>
+                      <div className="toolLinks">
+                        <button
+                          className="btn plain"
+                          disabled={busy}
+                          onClick={() => {
+                            if (!master || confirm("Replace your master copy with this version?")) {
+                              markMaster(cv);
+                              notice("Master saved in this tab.");
+                            }
+                          }}
+                        >
+                          Save as master
+                        </button>
+                        {master && (
+                          <button className="textLink" disabled={busy} onClick={() => replace(master)}>
+                            Restore master
+                          </button>
+                        )}
+                      </div>
+                    </details>
+                    {[
+                      ...fields.filter((f) => !sections.some((s) => s === f)),
+                      ...orderedSections(layout),
+                    ].map((field) => (
+                      <div className="resumeInput" key={field}>
+                        <div className="entryHead">
+                          <label htmlFor={"cv-" + field}>{hints[field]}</label>
+                          {field === "experience" && (
+                            <span className="entryActions">
+                              <button
+                                className="textLink"
+                                type="button"
+                                disabled={busy}
+                                onClick={() => openEntry("Role")}
+                              >
+                                + Role
+                              </button>
+                              <button
+                                type="button"
+                                className="textLink"
+                                disabled={busy}
+                                onClick={() => openEntry("Career break")}
+                              >
+                                + Career break
+                              </button>
+                            </span>
+                          )}
+                          {field === "education" && (
+                            <button
+                              type="button"
+                              className="textLink"
+                              disabled={busy}
+                              onClick={() => openEntry("Education")}
+                            >
+                              + Education
+                            </button>
+                          )}
+                          {field === "projects" && (
+                            <button
+                              type="button"
+                              className="textLink"
+                              disabled={busy}
+                              onClick={() => openEntry("Project")}
+                            >
+                              + Project
+                            </button>
+                          )}
+                          {field === "skills" && cv.skills.trim() && !cv.skills.includes(":") && (
+                            <button
+                              type="button"
+                              className="textLink"
+                              disabled={busy}
+                              onClick={() => replace({ ...cv, skills: groupSkills(cv.skills) })}
+                            >
+                              Group skills
+                            </button>
+                          )}
+                        </div>
                         {cv[field].length > limits[field] && (
                           <strong className="error">
                             {" "}
@@ -430,24 +568,26 @@ export function Studio({
                         )}
                         {sections.some((s) => s === field) ? (
                           <textarea
+                            id={"cv-" + field}
                             rows={field === "experience" ? 7 : 3}
                             disabled={busy}
                             value={cv[field]}
                             placeholder={
                               field === "experience"
-                                ? "Role | Company | Dates\n- What you built and its impact"
+                                ? "Title | Jan 2024 to Present\nCompany, City\n- What changed, by how much and how you did it"
                                 : ""
                             }
                             onChange={(e) => change({ ...cv, [field]: e.target.value })}
                           />
                         ) : (
                           <input
+                            id={"cv-" + field}
                             disabled={busy}
                             value={cv[field]}
                             onChange={(e) => change({ ...cv, [field]: e.target.value })}
                           />
                         )}
-                      </label>
+                      </div>
                     ))}
                   </>
                 )}
@@ -484,7 +624,7 @@ export function Studio({
                     <Download size={16} /> Download PDF
                   </button>
                 </div>
-                <Review cv={cv} skills={job?.skills || ""} />
+                <Review cv={cv} skills={[job?.skills, ...targets.map((t) => t.skills)].join(" ")} />
                 <div className="draftStats">
                   <span>
                     {length} words · {pages === 1 ? "One-page target" : "Two pages max"}
@@ -505,7 +645,16 @@ export function Studio({
             {!tier && <small>Sample resume · Fictional applicant</small>}
             <article className="paper">
               <h2>{cv.name || "Your name"}</h2>
-              <small>{[cv.email, cv.phone, cv.location, cv.link].filter(Boolean).join("   |   ")}</small>
+              {cv.title && <span>{cv.title}</span>}
+              <small>
+                {[cv.location, cv.email, cv.phone].filter(Boolean).join("   |   ")}
+                {cv.link && (
+                  <>
+                    <br />
+                    {cv.link}
+                  </>
+                )}
+              </small>
               {orderedSections(layout).map((k) =>
                 cv[k] ? (
                   <div key={k}>
@@ -518,17 +667,30 @@ export function Studio({
           </div>
         </div>
       </div>
+      {entry && (
+        <AddEntry
+          kind={entry}
+          close={() => openEntry(undefined)}
+          add={(text) => {
+            const field =
+              entry === "Project" ? "projects" : entry === "Education" ? "education" : "experience";
+            replace({ ...cv, [field]: [cv[field].trim(), text].filter(Boolean).join("\n") });
+            openEntry(undefined);
+          }}
+        />
+      )}
       {paste && <Paste source={paste} close={() => pasting(undefined)} add={parse} />}
       {confirmAI && job && (
         <Modal title="Tailor with Gemini" close={() => askAI(false)}>
           <h2>Tailor with Gemini</h2>
           <p>
-            Compare your experience with the {job.title} posting at {job.company}. Review the supporting
+            Compare your experience with the {job.title} posting at {job.company}
+            {targets.map((t) => " and " + t.title + " at " + t.company).join("")}. Review the supporting
             evidence, gaps and proposed edits before keeping any changes.
           </p>
           <p>
-            Google Vertex AI will receive the job description and your resume sections. We exclude the
-            contact fields. Remove sensitive details from the remaining text first.
+            Google Vertex AI will receive the selected job descriptions and your resume sections. We
+            exclude the contact fields. Remove sensitive details from the remaining text first.
           </p>
           <p>
             Either option uses one rework if it suggests edits, even if you decline them. Basic tailoring
@@ -556,7 +718,17 @@ export function Studio({
           </div>
         </Modal>
       )}
-      {draft && <Changes cv={cv} {...draft} apply={replace} close={() => propose(undefined)} />}
+      {draft && (
+        <Changes
+          cv={cv}
+          {...draft}
+          apply={(value) => {
+            if (!master) markMaster(cv);
+            replace(value);
+          }}
+          close={() => propose(undefined)}
+        />
+      )}
       {overflow && (
         <FitReview
           result={overflow}
@@ -564,14 +736,20 @@ export function Studio({
           cv={cv}
           close={() => reviewFit(undefined)}
           apply={(value) => {
+            if (!master) markMaster(cv);
             replace(value);
             generate("preview", value);
           }}
-          allowTwo={() => {
-            limit(2);
-            reviewFit(undefined);
-            generate("preview", cv, 2);
-          }}
+          allowTwo={
+            level !== "experienced"
+              ? undefined
+              : () => {
+                  sessionStorage.setItem("resumePrefs:" + id, JSON.stringify({ level, pages: 2 }));
+                  limit(2);
+                  reviewFit(undefined);
+                  generate("preview", cv, 2);
+                }
+          }
         />
       )}
       {proof && (

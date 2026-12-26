@@ -1,0 +1,153 @@
+.authPage.setup {
+  padding: 40px 16px;
+}
+.setupCard {
+  width: min(510px, 100%);
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: clamp(22px, 4vw, 36px);
+  box-shadow: 0 18px 58px #25427d16;
+}
+.setupMeta,
+.setupActions,
+.setupFile,
+.setupSources button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.setupMeta {
+  font-size: 14px;
+  font-weight: 550;
+}
+.setupMeta button,
+.setupCard small {
+  color: var(--muted);
+}
+.setupCard button:hover {
+  border-color: #9aafd9;
+}
+.setupMeta button:hover {
+  color: var(--blue);
+}
+.setupProgress {
+  display: flex;
+  gap: 6px;
+  margin: 13px 0 28px;
+}
+.setupProgress span {
+  height: 4px;
+  border-radius: 2px;
+  background: #e8ecf4;
+  flex: 1;
+}
+.setupProgress span.active {
+  background: var(--blue);
+}
+.setupCard h1 {
+  font-size: clamp(25px, 4.6vw, 32px);
+  line-height: 1.12;
+  outline: none;
+  letter-spacing: -0.045em;
+}
+.setupCard p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 12px 0 24px;
+}
+.setupDrop {
+  padding: 30px 12px;
+  border: 1px dashed #9ab2ed;
+  border-radius: 9px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: #2054d1;
+  width: 100%;
+  background: #f7faff;
+  font-size: 15px;
+}
+.setupDrop:hover {
+  background: #edf3ff;
+}
+.setupFile,
+.setupSources button,
+.setupSkills button,
+.setupLabel input {
+  border: 1px solid var(--edge);
+  padding: 12px;
+  font-size: 14px;
+  border-radius: 7px;
+}
+.setupFile {
+  color: #186043;
+  background: #f0faf6;
+}
+.setupFile strong {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.setupReview {
+  margin-top: 17px;
+}
+.setupCard small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.setupSkills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+.setupSkills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+}
+.setupSources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.setupSources button {
+  min-height: 50px;
+  text-align: left;
+}
+.setupCard button[aria-pressed="true"] {
+  border-color: #6694ff;
+  background: #eff5ff;
+  color: #114bc3;
+}
+.setupLabel {
+  font-size: 14px;
+  font-weight: 550;
+}
+.setupLabel input {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  margin-top: 8px;
+  font-weight: 400;
+}
+.setupActions {
+  margin-top: 28px;
+}
+.setupActions .blue {
+  flex: 1;
+}
+@media (max-width: 450px) {
+  .setupSources {
+    grid-template-columns: 1fr;
+  }
+  .setupSources button {
+    min-height: 44px;
+  }
+  .setupActions .btn {
+    padding-inline: 12px;
+  }
+}

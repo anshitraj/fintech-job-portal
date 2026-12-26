@@ -1,5 +1,6 @@
 export const empty = {
   name: "",
+  title: "",
   email: "",
   phone: "",
   location: "",
@@ -11,6 +12,7 @@ export const empty = {
   skills: "",
   certifications: "",
   additional: "",
+  achievements: "",
 };
 export type Resume = typeof empty;
 export const fields = Object.keys(empty) as (keyof Resume)[];
@@ -18,10 +20,11 @@ export const sections = [
   "summary",
   "experience",
   "projects",
-  "education",
   "skills",
   "certifications",
+  "achievements",
   "additional",
+  "education",
 ] as const;
 export type Section = (typeof sections)[number];
 export const labels: Record<Section, string> = {
@@ -32,15 +35,27 @@ export const labels: Record<Section, string> = {
   skills: "Skills",
   certifications: "Certifications",
   additional: "Additional information",
+  achievements: "Achievements",
 };
 export type Layout = "experience" | "education";
 export function orderedSections(layout: Layout): readonly Section[] {
   return layout === "education"
-    ? ["education", "summary", "projects", "experience", "skills", "certifications", "additional"]
+    ? [
+        "education",
+        "projects",
+        "experience",
+        "skills",
+        "certifications",
+        "achievements",
+        "additional",
+        "summary",
+      ]
     : sections;
 }
 export const limits: Record<keyof Resume, number> = {
   name: 120,
+  title: 180,
+  achievements: 3000,
   email: 254,
   phone: 60,
   location: 200,
@@ -58,7 +73,8 @@ export function readResume(value: unknown): Resume | null {
   const data = { ...empty };
   for (const field of fields) {
     const s =
-      (value as Resume)[field] ?? (field === "certifications" || field === "additional" ? "" : null);
+      (value as Resume)[field] ??
+      (["certifications", "additional", "title", "achievements"].includes(field) ? "" : null);
     if (typeof s !== "string" || s.length > limits[field]) return null;
     data[field] = s.trim();
   }
@@ -66,6 +82,7 @@ export function readResume(value: unknown): Resume | null {
 }
 export const bullet = /^[•●▪◦‣∙·*–—\-]\s+/u;
 const headings: [Section, RegExp][] = [
+  ["achievements", /^(?:key |selected )?achievements$/],
   [
     "summary",
     /^(?:(?:professional|career|executive|personal|profile) )?(?:profile|summary|objective|about me|summary of qualifications)$/,
@@ -109,6 +126,23 @@ function readHeader(lines: string[], cv: Resume) {
   for (const [i, line] of lines.entries()) {
     if (i > 5 || bullet.test(line) || line.length > 350) {
       rest.push(line);
+      continue;
+    }
+    if (
+      cv.name &&
+      !cv.title &&
+      i === 1 &&
+      line.length <= 180 &&
+      !emailPattern.test(line) &&
+      !phonePattern.test(line) &&
+      !line.includes("://") &&
+      !line.includes(".com") &&
+      (/\b(?:engineer|analyst|manager|consultant|scientist|intern|developer|designer|specialist|director|student|researcher|accountant|officer|associate|architect|lead|founder|YOE)\b/i.test(
+        line,
+      ) ||
+        line.split("|").length >= 3)
+    ) {
+      cv.title = line;
       continue;
     }
     let raw = line;
@@ -197,7 +231,7 @@ export function importText(source: string, initial: Resume = empty) {
   for (let line of lines) {
     if (/^(?:page\s*)?\d+\s*(?:of|\/)\s*\d+$/i.test(line) || /^.{1,90} \| Page \d+$/i.test(line))
       continue;
-    const h = heading(line);
+    const h = current === "skills" && /^languages\s*:\s*\S/i.test(line) ? undefined : heading(line);
     if (h) {
       current = h.section;
       if (current === "additional" && !/^additional(?: information)?$/i.test(h.label))
@@ -255,6 +289,7 @@ export function review(cv: Resume) {
     .map((s) => s.trim());
   const bullets = lines.filter((l) => bullet.test(l));
   const issues: string[] = [];
+  if (!cv.title.trim()) issues.push("Add a title with your role, focus and experience level.");
   if (!cv.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cv.email.trim()))
     issues.push("Add your name and a valid email address.");
   if (!cv.phone.trim()) issues.push("Consider adding a phone number.");

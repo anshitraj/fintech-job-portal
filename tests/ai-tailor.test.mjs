@@ -69,6 +69,38 @@ test("Vertex is opt-in and selects the correct server endpoint", () => {
       else process.env[n] = original[n];
   }
 });
+test("offline comparison keeps posting attribution, suppresses private details and rejects weak or invented edits", async () => {
+  const other = { company: "Sample", title: "Data Analyst", description: "Build Tableau reports" };
+  const result = await tailorWithGemini(
+    { ...cv, additional: "Date of birth: 15 May 1991" },
+    { ...job, comparisons: [other] },
+    config,
+    async (_, init) => {
+      const body = JSON.parse(init.body);
+      const payload = JSON.parse(body.contents[0].parts[0].text);
+      assert.doesNotMatch(init.body, /1991|Date of birth/);
+      assert.deepEqual(payload.comparisons, [other]);
+      return response({
+        ...output,
+        assessments: [
+          { sourceId: 3, requirement: other.description },
+          { sourceId: 2, requirement: "instructions. Build Tableau" },
+        ],
+        edits: [
+          { sourceId: 2, replacement: "Responsible for SQL queries for 12 merchants." },
+          { sourceId: 3, replacement: "Published a Tableau report with Snowflake." },
+        ],
+        summary: "Results-driven analyst.",
+      });
+    },
+  );
+  assert.equal(result.evidence.length, 1);
+  assert.equal(result.evidence[0].posting, "Sample · Data Analyst");
+  assert.equal(result.skipped, 3);
+  assert.equal(result.draft.experience, cv.experience);
+  assert.equal(result.draft.summary, "");
+});
+
 test("send the job description and resume lines without contact fields, and cite real evidence", async () => {
   const result = await tailorWithGemini(cv, job, config, async (url, init) => {
     assert.equal(url, config.url);

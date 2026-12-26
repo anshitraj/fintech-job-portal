@@ -1,6 +1,7 @@
 import { currentUser } from "../../../lib/auth";
 import { membership, consume, remaining, reserveAI } from "../../../lib/membership";
 import { readResume } from "../../../lib/resume";
+import { pageLimit } from "../../../lib/resume-playbook";
 import { rework, suggestCuts } from "../../../lib/rework";
 import { typesetter } from "../../../lib/pdf.mjs";
 import { findJob } from "../../../lib/catalog";
@@ -26,12 +27,28 @@ export async function POST(req: Request) {
       400,
     );
   if (body.action === "tailor" || body.action === "tailor-ai") {
-    const job = typeof body.job === "string" && findJob(body.job);
-    if (!job) return fail("This role is unavailable. Choose another job.", 410);
+    const ids: unknown = body.targets ?? [];
+    if (
+      !Array.isArray(ids) ||
+      ids.length > 2 ||
+      ids.some((id) => typeof id !== "string") ||
+      new Set([body.job, ...ids]).size !== ids.length + 1
+    )
+      return fail("Choose up to three different jobs.", 400);
+    const primary = typeof body.job === "string" && findJob(body.job);
+    if (!primary) return fail("This role is unavailable. Choose another job.", 410);
+    const others = ids.map((id) => findJob(id)).filter((j) => j !== undefined);
+    if (others.length !== ids.length)
+      return fail("A comparison role has closed. Remove it and try again.", 410);
+    const job = {
+      ...primary,
+      skills: [primary.skills, ...others.map((j) => j.title + " " + j.skills)].join(" "),
+      comparisons: others,
+    };
     if (body.action === "tailor-ai") {
       const config = vertexConfig();
       if (!config) return fail("AI tailoring is unavailable. You can still use basic tailoring.", 503);
-      if (!job.description?.trim())
+      if (![primary, ...others].every((j) => j.description?.trim()))
         return fail("This posting has no job description. Choose another job.", 422);
       const finish = reserveAI(user.id, plan.tier);
       if (!finish)
@@ -39,6 +56,8 @@ export async function POST(req: Request) {
       let result;
       try {
         result = await tailorWithGemini(cv, job, config);
+        const ordered = readResume(rework(result.draft, job, false));
+        if (ordered) result.draft = ordered;
       } catch {
         finish(false);
         return fail(
@@ -67,8 +86,8 @@ export async function POST(req: Request) {
     const job = typeof body.job === "string" ? findJob(body.job) : undefined;
     if (body.action === "auto" && !job) return fail("Choose an active job first.", 410);
     try {
-      const pages = body.pages === 2 ? 2 : 1;
-      const engine = typesetter(body.layout === "education" ? "education" : "experience");
+      const pages = pageLimit(body.level, body.pages);
+      const engine = typesetter(body.level === "student" ? "education" : "experience");
       const fit = engine.fit(cv, pages);
       if (fit.pages > pages) {
         const cuts = suggestCuts(cv, job, pages, engine.compactCount);

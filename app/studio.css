@@ -3,6 +3,106 @@
   padding: 38px 0 84px;
   min-height: 80vh;
 }
+.modal .entryForm label,
+.modal .entryForm .draftPair {
+  margin-block: 12px;
+}
+.modal .entryForm .draftPair label {
+  margin-block: 0;
+}
+.modal .entryForm :is(input, textarea) {
+  padding: 9px 12px;
+  margin-top: 5px;
+}
+.modal .entryForm .draftPair input {
+  min-height: 44px;
+}
+.modal .entryForm .metricHint {
+  padding: 10px 14px;
+}
+.modal .entryForm .metricHint p {
+  margin: 3px 0 5px;
+}
+
+.workPanel .targetList,
+.metricHint {
+  font-size: 14px;
+  border-radius: 8px;
+  background: #f5f8fe;
+  padding: 13px 15px;
+  line-height: 1.55;
+}
+.targetList summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: #154c9f;
+}
+.targetList p,
+.modal .metricHint p {
+  font-size: 13px;
+  margin-block: 8px 12px;
+}
+.targetList[open] > .textLink {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  margin: 7px 0;
+  font-size: 14px;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 4px 0;
+}
+.targetList .textLink svg {
+  flex-shrink: 0;
+}
+.targetList label {
+  margin-top: 8px;
+}
+.studioGrid .layoutOptions label {
+  min-width: 0;
+}
+.resumeInput {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+.entryHead,
+.entryActions {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.entryHead {
+  justify-content: space-between;
+}
+.entryHead .textLink,
+.metricHint .textLink {
+  font-size: 13px;
+}
+.modal .metricHint {
+  margin-bottom: 18px;
+}
+.modal .draftPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.modal .draftPair label {
+  margin: 0;
+  min-width: 0;
+}
+.modal .draftPair input {
+  min-width: 0;
+  min-height: 48px;
+}
+.workPanel .layoutOptions + small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .evidenceList {
   list-style: none;
   padding: 0;

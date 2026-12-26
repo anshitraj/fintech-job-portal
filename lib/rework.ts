@@ -61,13 +61,13 @@ function groups(lines: string[]) {
   }
   return blocks;
 }
-export function rework(cv: Resume, job: Target) {
+export function rework(cv: Resume, job: Target, clean = true) {
   const score = relevance(job);
   function reorder(text: string) {
     const lines = text.split("\n");
     for (const group of groups(lines)) {
       const sorted = group
-        .map((i) => editBullet(lines[i]))
+        .map((i) => (clean ? editBullet(lines[i]) : lines[i]))
         .sort((a, b) => score(b) - score(a) || impact(b) - impact(a));
       group.forEach((line, i) => {
         lines[line] = sorted[i];
@@ -88,7 +88,20 @@ export function rework(cv: Resume, job: Target) {
       ]
         .sort((a, b) => score(b) - score(a))
         .join(", ");
-  return { ...cv, skills, experience: reorder(cv.experience), projects: reorder(cv.projects) };
+  // Prioritize focus terms without rewriting the applicant's role or level.
+  const parts = cv.title.split("|");
+  if (parts.length >= 3 && parts[1].includes(",")) {
+    parts[1] =
+      " " +
+      parts[1]
+        .split(",")
+        .map((s) => s.trim())
+        .sort((a, b) => score(b) - score(a))
+        .join(", ") +
+      " ";
+  }
+  const title = parts.join("|");
+  return { ...cv, title, skills, experience: reorder(cv.experience), projects: reorder(cv.projects) };
 }
 
 export type Cut = { key: "experience" | "projects"; index: number; line: string; role: string };

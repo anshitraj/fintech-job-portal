@@ -106,6 +106,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (!r.ok) return fail("Couldn’t sign out. Please retry.");
     sessionStorage.removeItem("profile");
     sessionStorage.removeItem("cv:" + account.user?.id);
+    sessionStorage.removeItem("master:" + account.user?.id);
+    sessionStorage.removeItem("resumePrefs:" + account.user?.id);
     sessionStorage.removeItem("studioTarget");
     location.assign("/");
   }

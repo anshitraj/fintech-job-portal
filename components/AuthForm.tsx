@@ -11,18 +11,19 @@ export function AuthForm({ signup }: { signup: boolean }) {
   const [email, setEmail] = useState("");
   const [next, step] = useState(false);
   async function request(path: string, body: object) {
+    const nextPage = path === "sign-up/email" ? "/onboarding" : "/dashboard";
     fail("");
     setBusy(true);
     try {
       const r = await fetch("/api/auth/" + path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, callbackURL: "/dashboard" }),
+        body: JSON.stringify({ ...body, callbackURL: nextPage }),
       });
       const result = await r.json();
       if (!r.ok)
         throw Error(result.message || "Sign-in failed. Please check the details and try again.");
-      location.assign(result.url || "/dashboard");
+      location.assign(result.url || nextPage);
     } catch (e) {
       fail(e instanceof Error ? e.message : "Please try again.");
       setBusy(false);
@@ -34,7 +35,11 @@ export function AuthForm({ signup }: { signup: boolean }) {
         (provider === "linkedin" ? "LinkedIn" : "Google") +
           " sign-in is not configured on this server yet. You can continue with email.",
       );
-    request("sign-in/social", { provider, errorCallbackURL: "/signin" });
+    request("sign-in/social", {
+      provider,
+      errorCallbackURL: "/signin",
+      newUserCallbackURL: "/onboarding",
+    });
   }
   return (
     <main className="authPage">

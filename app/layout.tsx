@@ -8,6 +8,7 @@ import "./globals.css";
 import "./home.css";
 import "./jobs.css";
 import "./account.css";
+import "./onboarding.css";
 import "./studio.css";
 import { Footer } from "../components/footer/Footer";
 import { Header } from "../components/Header";

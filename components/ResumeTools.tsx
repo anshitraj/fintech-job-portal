@@ -2,14 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Download } from "lucide-react";
 import { Modal } from "./Modal";
-import { type Resume, type Section, review, labels, sections } from "../lib/resume";
+import { audit } from "../lib/resume-playbook";
+import { type Resume, type Section, labels, sections } from "../lib/resume";
 import type { Evidence } from "../lib/ai-tailor";
 import { type Cut, removeLines } from "../lib/rework";
 import type { SourceText } from "../lib/read-document";
 import { keywords } from "../lib/match";
 
 export function Review({ cv, skills }: { cv: Resume; skills: string }) {
-  const issues = review(cv);
+  const { issues, shown, bullets, questions } = audit(cv, skills);
   const words = keywords(sections.map((k) => cv[k]).join(" "), 150);
   const terms = keywords(skills, 64);
   const found = terms.filter((t) => words.includes(t));
@@ -24,6 +25,11 @@ export function Review({ cv, skills }: { cv: Resume; skills: string }) {
         </small>
         <ChevronDown size={16} />
       </summary>
+      {!!bullets && (
+        <p>
+          {shown} of {bullets} bullets mention a number or a recognizable outcome. Aim for at least 60%.
+        </p>
+      )}
       {issues.length > 0 ? (
         <ul>
           {issues.map((x) => (
@@ -33,6 +39,17 @@ export function Review({ cv, skills }: { cv: Resume; skills: string }) {
       ) : (
         <p>Contact details, sections and bullets look complete. Review your dates and claims.</p>
       )}
+      {questions.length > 0 && (
+        <>
+          <h4>Details worth adding</h4>
+          <ul>
+            {questions.map((q, i) => (
+              <li key={i}>{q}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p>Check spelling, dates and every claim yourself. These checks are estimates.</p>
       {terms.length > 0 && (
         <>
           <h4>ATS keyword overlap</h4>
@@ -123,8 +140,9 @@ export function Changes({
   apply: (next: Resume) => void;
   close: () => void;
 }) {
-  const changed = sections.filter((k) => cv[k].trim() !== draft[k]);
-  const [selected, toggle] = useState<Section[]>([...changed]);
+  const { questions } = audit(draft);
+  const changed = (["title", ...sections] as const).filter((k) => cv[k].trim() !== draft[k]);
+  const [selected, toggle] = useState<(Section | "title")[]>([...changed]);
   return (
     <Modal title="Review changes" close={close} wide>
       <h2>Review changes</h2>
@@ -138,6 +156,7 @@ export function Changes({
           <ul className="evidenceList">
             {evidence.map((item) => (
               <li key={item.requirement}>
+                {item.posting && <small>{item.posting}</small>}
                 <strong>“{item.requirement}”</strong>
                 {item.source && item.section ? (
                   <>
@@ -164,6 +183,16 @@ export function Changes({
           ? "Choose the changes to keep. Confirm the wording still describes what you did."
           : "Your resume is unchanged. No rework used."}
       </p>
+      {questions.length > 0 && (
+        <details className="targetList">
+          <summary>Details worth adding</summary>
+          <ul>
+            {questions.map((q, i) => (
+              <li key={i}>{q}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {changed.map((k) => (
         <div className="editBlock" key={k}>
           <label className="checkRow">
@@ -174,7 +203,7 @@ export function Changes({
                 toggle(e.target.checked ? [...selected, k] : selected.filter((t) => t !== k))
               }
             />
-            {labels[k]}
+            {k === "title" ? "Professional title" : labels[k]}
           </label>
           {!!cv[k].trim() && (
             <details open={!!evidence}>
@@ -217,7 +246,7 @@ export function FitReview({
   cv: Resume;
   apply: (next: Resume) => void;
   close: () => void;
-  allowTwo: () => void;
+  allowTwo?: () => void;
 }) {
   const { pages, cuts } = result;
   const [remove, select] = useState(cuts);
@@ -266,7 +295,7 @@ export function FitReview({
             Remove {remove.length} &amp; preview
           </button>
         )}
-        {limit === 1 && (
+        {limit === 1 && allowTwo && (
           <button className="btn plain" onClick={allowTwo}>
             Allow two pages
           </button>
