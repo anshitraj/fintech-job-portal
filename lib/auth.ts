@@ -1,3 +1,4 @@
+import { accountNotice, mailEnabled } from "./mail";
 import { betterAuth } from "better-auth";
 import { headers } from "next/headers";
 import { randomBytes } from "node:crypto";
@@ -27,7 +28,39 @@ function configure() {
     secret: secret(),
     baseURL: process.env.BETTER_AUTH_URL ||
       process.env.SITE_URL || { allowedHosts: ["127.0.0.1:*", "localhost:*"], protocol: "http" },
-    emailAndPassword: { enabled: true, minPasswordLength: 10, maxPasswordLength: 128 },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 10,
+      maxPasswordLength: 128,
+      ...(mailEnabled()
+        ? {
+            resetPasswordTokenExpiresIn: 1800,
+            revokeSessionsOnPasswordReset: true,
+            sendResetPassword: async ({ user, url }) =>
+              accountNotice(user.email, { kind: "reset", url }),
+            onPasswordReset: async ({ user }) => accountNotice(user.email, { kind: "changed" }),
+          }
+        : {}),
+    },
+    ...(mailEnabled()
+      ? {
+          emailVerification: {
+            sendOnSignUp: true,
+            expiresIn: 3600,
+            sendVerificationEmail: async ({ user, url }) =>
+              accountNotice(user.email, { kind: "verify", url }),
+          },
+          databaseHooks: {
+            user: {
+              create: {
+                after: async (user) => {
+                  if (user.emailVerified) await accountNotice(user.email, { kind: "welcome" });
+                },
+              },
+            },
+          },
+        }
+      : {}),
     session: { expiresIn: 604800, updateAge: 86400 },
     rateLimit: { enabled: true, window: 60, max: 100 },
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },

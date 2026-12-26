@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useAccount } from "./Account";
 
-export function AuthForm({ signup }: { signup: boolean }) {
+export function AuthForm({ signup, recovery = false }: { signup: boolean; recovery?: boolean }) {
   const { providers, ready } = useAccount();
   const [error, fail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,14 +45,24 @@ export function AuthForm({ signup }: { signup: boolean }) {
     <main className="authPage">
       <section className="authCard">
         <h1>{signup ? "Create your account" : "Welcome back"}</h1>
-        <p>{signup ? "Save jobs and track your applications." : "Sign in to your job dashboard."}</p>
+        <p>
+          {signup ? "Save jobs and track your applications." : "Sign in to your job dashboard."}
+        </p>
         {!next && (
           <>
-            <button disabled={!ready || busy} className="btn plain" onClick={() => social("google")}>
+            <button
+              disabled={!ready || busy}
+              className="btn plain"
+              onClick={() => social("google")}
+            >
               <img src="/marks/google.com.png" alt="" width="20" />
               Continue with Google
             </button>
-            <button disabled={!ready || busy} className="btn plain" onClick={() => social("linkedin")}>
+            <button
+              disabled={!ready || busy}
+              className="btn plain"
+              onClick={() => social("linkedin")}
+            >
               <span className="linkedin">in</span>Continue with LinkedIn
             </button>
             <div className="or">or</div>
@@ -128,6 +138,11 @@ export function AuthForm({ signup }: { signup: boolean }) {
                 </span>
               </label>
             </>
+          )}
+          {recovery && next && (
+            <a className="textLink" href="/reset-password">
+              Forgot password?
+            </a>
           )}
           {error && (
             <p role="alert" className="error">

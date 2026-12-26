@@ -41,6 +41,7 @@ export function Dashboard() {
   const [message, notice] = useState("");
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    if (new URLSearchParams(location.search).get("panel") === "alerts") open("alerts");
     update(readProfile().terms);
     let live = true;
     function load() {
@@ -75,7 +76,9 @@ export function Dashboard() {
       return;
     }
     if (action === "studio" || action === "auto") {
-      location.assign("/studio?job=" + encodeURIComponent(job) + (action === "auto" ? "&auto=1" : ""));
+      location.assign(
+        "/studio?job=" + encodeURIComponent(job) + (action === "auto" ? "&auto=1" : ""),
+      );
       return;
     }
     pick(job);
@@ -92,8 +95,14 @@ export function Dashboard() {
     () => (local.length ? local : keywords(account.headline)),
     [local, account.headline],
   );
-  const stages = useMemo(() => new Map(account.saved.map((x) => [x.job, x.stage])), [account.saved]);
-  const updated = useMemo(() => new Map(account.saved.map((x) => [x.job, x.updated])), [account.saved]);
+  const stages = useMemo(
+    () => new Map(account.saved.map((x) => [x.job, x.stage])),
+    [account.saved],
+  );
+  const updated = useMemo(
+    () => new Map(account.saved.map((x) => [x.job, x.updated])),
+    [account.saved],
+  );
   const ranked = useMemo(() => {
     const list = [];
     for (const job of data?.jobs || []) {
@@ -169,7 +178,11 @@ export function Dashboard() {
               ["Tracker", ListChecks],
             ] as const
           ).map(([name, Icon]) => (
-            <button className={view === name ? "active" : ""} key={name} onClick={() => setView(name)}>
+            <button
+              className={view === name ? "active" : ""}
+              key={name}
+              onClick={() => setView(name)}
+            >
               <Icon size={18} />
               {name}
             </button>
@@ -297,7 +310,9 @@ export function Dashboard() {
                   {terms.length > 0 && (
                     <div
                       className="meter"
-                      style={{ background: "conic-gradient(#10b981 " + match.percent + "%,#e9edf1 0)" }}
+                      style={{
+                        background: "conic-gradient(#10b981 " + match.percent + "%,#e9edf1 0)",
+                      }}
                     >
                       <b>{match.percent}%</b>
                     </div>
@@ -398,7 +413,9 @@ export function Dashboard() {
             className="btn blue"
             onClick={async () => {
               if (profile.trim() && !keywords(profile).length)
-                return notice("Add a recognized skill or title, such as analyst, SQL or marketing.");
+                return notice(
+                  "Add a recognized skill or title, such as analyst, SQL or marketing.",
+                );
               if (await account.setHeadline(profile.trim())) {
                 update([]);
                 sessionStorage.removeItem("profile");

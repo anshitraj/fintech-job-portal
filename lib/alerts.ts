@@ -1,22 +1,14 @@
 import { database } from "./database.mjs";
-import { list } from "./catalog";
-import { keywords, score } from "./match";
-import nodemailer from "nodemailer";
-
-export function mailEnabled() {
-  return !!(process.env.SMTP_URL && process.env.MAIL_FROM && process.env.SITE_URL);
-}
-export async function mail(to: string, subject: string, text: string) {
-  const smtp = nodemailer.createTransport(process.env.SMTP_URL!);
-  await smtp.sendMail({ from: process.env.MAIL_FROM, to, subject: "Fintech Jobs · " + subject, text });
-}
+import { list } from "./catalog.ts";
+import { keywords, score } from "./match.ts";
+import { mail, mailEnabled } from "./mail.ts";
+import { unsubscribeKey } from "./unsubscribe.ts";
 let running = false;
-export async function notifySubscribers() {
+export async function notifySubscribers(now = Date.now(), deliver = mail) {
   if (!mailEnabled() || running) return;
   running = true;
   try {
     const db = database();
-    const now = Date.now();
     const local = now + 19800000;
     const morning = local - (local % 86400000) - 19800000 + 8 * 3600000;
     const users = db
@@ -30,7 +22,7 @@ export async function notifySubscribers() {
       const digest = now >= morning && Number(user.lastDigest) < morning;
       const views = Number(user.total) - Number(user.views);
       const sendViews = views > 0 && Number(user.lastViews) < now - 3600000;
-      let text = "";
+      let matches: ReturnType<typeof list> = [];
       if (digest && user.headline) {
         const terms = keywords(String(user.headline));
         const top = jobs
@@ -39,39 +31,22 @@ export async function notifySubscribers() {
           .filter((t) => t.s > 0)
           .sort((a, b) => b.s - a.s)
           .slice(0, 8);
-        if (top.length)
-          text =
-            "New matches since your last check\n\n" +
-            top
-              .map(
-                ({ j }) =>
-                  j.title +
-                  " · " +
-                  j.company +
-                  "\n" +
-                  process.env.SITE_URL +
-                  "/jobs?job=" +
-                  encodeURIComponent(j.id),
-              )
-              .join("\n\n") +
-            "\n\n";
+        matches = top.map(({ j }) => j);
       }
-      if (sendViews)
-        text += "Your portfolio received " + views + " new page view" + (views === 1 ? "" : "s") + ".\n";
-      if (text) {
+      if (matches.length || sendViews) {
         const active = db
           .prepare("SELECT 1 FROM alerts WHERE owner=? AND email=? AND token IS NULL")
           .get(user.owner, user.email);
         if (!active) continue;
         try {
-          await mail(
-            String(user.email),
-            "Your updates",
-            text +
-              "\nManage or disable these notifications in Dashboard → Alerts at " +
-              process.env.SITE_URL +
-              "/dashboard",
-          );
+          const unsubscribe = unsubscribeKey(String(user.owner), Number(user.sent));
+          if (!unsubscribe) continue;
+          await deliver(String(user.email), {
+            kind: "updates",
+            jobs: matches,
+            views: sendViews ? views : 0,
+            unsubscribe,
+          });
         } catch {
           console.warn("Alert delivery failed");
           continue;

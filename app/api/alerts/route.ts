@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { currentUser } from "../../../lib/auth";
 import { database } from "../../../lib/database.mjs";
-import { mail, mailEnabled } from "../../../lib/alerts";
+import { mail, mailEnabled } from "../../../lib/mail";
 export async function POST(req: Request) {
   const user = await currentUser();
   if (
@@ -12,11 +12,14 @@ export async function POST(req: Request) {
     return new Response(null, { status: 403 });
   const db = database();
   const input = await req.json().catch(() => null);
-  const alert = db.prepare("SELECT * FROM alerts WHERE owner=? AND email=?").get(user.id, user.email);
+  const alert = db
+    .prepare("SELECT * FROM alerts WHERE owner=? AND email=?")
+    .get(user.id, user.email);
   const now = Date.now();
   const status = (state: string, message = "") => Response.json({ state, message });
   if (input?.action === "stop") {
     db.prepare("DELETE FROM alerts WHERE owner=?").run(user.id);
+    db.prepare("DELETE FROM alert_links WHERE owner=?").run(user.id);
     return status("off", "Alerts disabled.");
   }
   if (!mailEnabled())
@@ -27,19 +30,16 @@ export async function POST(req: Request) {
   if (alert && alert.token === null) return status("active");
   if (input?.action === "request") {
     if (alert && Number(alert.sent) > now - 300000)
-      return status("pending", "Check your inbox or wait five minutes before requesting another code.");
+      return status(
+        "pending",
+        "Check your inbox or wait five minutes before requesting another code.",
+      );
     const code = randomBytes(6).toString("hex");
     db.prepare(
       "INSERT OR REPLACE INTO alerts VALUES(?,?,?,?,0,0,(SELECT coalesce(sum(views),0) FROM showcase WHERE owner=?))",
     ).run(user.id, user.email, code, now, user.id);
     try {
-      await mail(
-        user.email,
-        "Confirm alerts",
-        "Enter this code in your Fintech Jobs dashboard within 15 minutes to activate job and portfolio alerts.\n\n" +
-          code +
-          "\n\nIf you didn’t request this, ignore this email.",
-      );
+      await mail(user.email, { kind: "code", code });
     } catch {
       return status("pending", "Could not deliver your email. Retry in five minutes.");
     }
@@ -48,7 +48,10 @@ export async function POST(req: Request) {
   if (alert && Number(alert.sent) > now - 900000) {
     if (input?.action === "verify") {
       if (alert.token !== input.code) return status("pending", "Invalid code.");
-      db.prepare("UPDATE alerts SET token=NULL WHERE owner=? AND token=?").run(user.id, alert.token);
+      db.prepare("UPDATE alerts SET token=NULL WHERE owner=? AND token=?").run(
+        user.id,
+        alert.token,
+      );
       return status("active", "Email confirmed.");
     }
     return status("pending");

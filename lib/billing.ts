@@ -1,3 +1,5 @@
+import { mailEnabled } from "./mail.ts";
+import { sendReceipts } from "./receipts.ts";
 import type Stripe from "stripe";
 import { database } from "./database.mjs";
 import { offer } from "./plans.ts";
@@ -33,9 +35,23 @@ export async function confirm(stripe: Stripe, session: Stripe.Checkout.Session, 
     );
     until = dt.getTime();
   }
-  database()
-    .prepare("INSERT OR IGNORE INTO memberships VALUES (?,?,?,?,?,?)")
-    .run(session.id, owner, plan.tier, until, customer, sub);
+  const db = database();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const created = db
+      .prepare("INSERT OR IGNORE INTO memberships VALUES (?,?,?,?,?,?)")
+      .run(session.id, owner, plan.tier, until, customer, sub);
+    if (created.changes && mailEnabled() && (until === null || until > Date.now()))
+      db.prepare(
+        "INSERT OR IGNORE INTO receipts (checkout,owner,plan,price,note,next) VALUES(?,?,?,?,?,0)",
+      ).run(session.id, owner, plan.name, plan.label, plan.note);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  if (mailEnabled())
+    await sendReceipts(session.id).catch(() => console.warn("Payment email queued"));
   return true;
 }
 export async function refreshSubscription(stripe: Stripe, id: string) {
