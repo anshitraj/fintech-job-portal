@@ -1,0 +1,182 @@
+.workroom {
+  background: #f5f6f8;
+  padding: 38px 0 84px;
+  min-height: 80vh;
+}
+.workroom h1 {
+  font-size: clamp(38px, 4vw, 56px);
+}
+.workroom h2 {
+  font-size: 30px;
+}
+.workroom .wrap {
+  width: min(1160px, 92%);
+}
+.toolLinks,
+.termList {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 20px 0;
+}
+.toolLinks small,
+.workroom small {
+  color: var(--muted);
+}
+.studioGrid {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.84fr) minmax(0, 1fr);
+  gap: clamp(20px, 4vw, 56px);
+  align-items: start;
+  margin: 32px auto 0;
+}
+.workPanel,
+.paper,
+.folioCard {
+  padding: clamp(18px, 2vw, 32px);
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  display: grid;
+  gap: 17px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.workPanel .switch {
+  width: fit-content;
+}
+.workPanel .toolLinks,
+.previewPane .toolLinks {
+  margin: 0;
+}
+.workroom label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.workroom input,
+.workroom textarea,
+.drawer select:not(.stagePicker) {
+  padding: 11px;
+  border: 1px solid #d6dbe4;
+  border-radius: 7px;
+  resize: vertical;
+  line-height: 1.45;
+  font-size: 16px;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  background: white;
+}
+.workroom p {
+  font-size: 15px;
+}
+.previewPane {
+  display: grid;
+  gap: 16px;
+  position: sticky;
+  top: 15px;
+  min-width: 0;
+}
+.paper {
+  min-height: 570px;
+  align-content: start;
+  border-radius: 3px;
+  gap: 12px;
+  padding: clamp(20px, 3.5vw, 52px);
+  box-shadow: 0 10px 30px #1920340b;
+}
+.paper h2 {
+  font-size: 26px;
+  font-weight: 650;
+}
+.paper small,
+.paper h3 {
+  color: #184c90;
+}
+.paper h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid;
+  padding-bottom: 5px;
+  margin: 8px 0;
+}
+.paper p,
+.folioCard p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #162133;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.termList {
+  margin: 0;
+  gap: 6px;
+}
+.termList span,
+.statusNote {
+  padding: 6px 10px;
+  background: #e7ebf1;
+  border-radius: 5px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.termList .matchTerm {
+  background: #d7f3eb;
+  color: #08664b;
+}
+.statusNote {
+  background: #e5edff;
+  color: #153f86;
+  padding: 12px;
+}
+.workPanel summary {
+  font-weight: 550;
+}
+.workPanel details p {
+  margin-top: 12px;
+}
+.workPanel .btn {
+  white-space: normal;
+}
+.workroom :is(.workPanel, label, .previewPane, .paper, form) > * {
+  min-width: 0;
+}
+@media (max-width: 820px) {
+  .studioGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .previewPane {
+    position: static;
+  }
+  .paper {
+    min-height: 380px;
+  }
+  .workroom .wrap {
+    width: 92%;
+  }
+  .workroom .btn {
+    white-space: normal;
+  }
+  .workPanel {
+    gap: 13px;
+  }
+}
+.chatEntry {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.chatEntry button {
+  display: block;
+  color: var(--blue);
+  padding: 8px 0;
+  text-align: left;
+}
+.modal .toolLinks .btn + .btn {
+  margin-left: 0;
+}
