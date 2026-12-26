@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { discovery } from "../lib/discovery.mjs";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
@@ -37,11 +38,7 @@ type Saved = ReturnType<typeof useSaved>;
 export function Mark({ job }: { job: Job }) {
   return (
     <span className="mark">
-      {job.domain === "natixis.com" ? (
-        "N"
-      ) : (
-        <img alt="" loading="lazy" src={"/marks/" + job.domain + ".png"} />
-      )}
+      <img alt="" loading="lazy" src={"/marks/" + job.domain + ".png"} />
     </span>
   );
 }
@@ -106,6 +103,9 @@ export function Rows({ jobs, state, code, fx, open, now }: ListProps) {
                 <span>
                   {job.company}
                   {job.type ? "  ·  " + job.type : ""}
+                  {discovery(job.id).length > 0 && (
+                    <span className="sharedOn"> · {discovery(job.id).join(" + ")}</span>
+                  )}
                 </span>
               </span>
               <span className="place">
@@ -206,6 +206,11 @@ export function Detail({
             {job.company} · {job.sector}
           </div>
           <h2>{job.title}</h2>
+          {discovery(job.id).length > 0 && (
+            <p className="sharedOn">
+              Shared on {discovery(job.id).join(" and ")} · Listed on the employer’s hiring board
+            </p>
+          )}
           <p className="meta">
             <MapPin size={16} />
             {[job.location || job.region, job.mode, job.type].filter(Boolean).join(" · ") ||

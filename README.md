@@ -67,9 +67,13 @@ Copy `.env.example` to `.env.local` for Next.js or set environment variables on 
 
 ## Listing integrity
 
-`lib/sources.mjs` lists the supported employer boards on Greenhouse, Ashby, Lever, SmartRecruiters and Workday. Some providers can throttle or reject requests. Coverage depends on those boards. The catalog is neither exhaustive nor a guarantee that a posting is genuine or still accepting applicants.
+`lib/sources.mjs` lists the supported employer boards on Greenhouse, Ashby, Lever, SmartRecruiters, Workday, Workable, Teamtailor, Binary, Kula and Breezy. Some providers can throttle or reject requests. Coverage depends on those boards. The catalog is neither exhaustive nor a guarantee that a posting is genuine or still accepting applicants.
 
 Each successful board refresh replaces its snapshot in a transaction. The app checks roughly every 30 minutes and excludes expired listings and snapshots older than two hours. It filters invalid employer domains, some fee requests and duplicate URLs or identical descriptions within a board. Where a posting date is absent, the UI labels the first observation separately. The employer site has the final word on eligibility and availability.
+
+Open `/jobs?discovery=Social` to see roles discovered through X and LinkedIn. The source filter uses `lib/discovery.mjs`, which maps public job identifiers to platforms. Each identifier must still be present in the active employer feed. A cross-post gets both labels on the same role. The CSV, personal contacts and unconfirmed posts stay out of the public repository. To add a match, compare the employer, role, location and responsibilities with an active record before associating its ID with a platform. The original social post date never substitutes for an employer posting date.
+
+Public career-page adapters follow only configured board links and require matching organization and posting identifiers. Workable groups locations by posting code. The Paytm Payments Services feed drops empty descriptions and keeps the newest listing with the same title, location, work mode and employment type.
 
 Review submitted reports with `npm run reports`. To hide or restore a job, run `npm run reports -- block JOB_ID` or `npm run reports -- unblock JOB_ID` on the server. These actions apply to future refreshes too.
 

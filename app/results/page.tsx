@@ -29,9 +29,7 @@ export default function Page() {
         <div className="companyGrid">
           {companies.map((c) => (
             <a key={c.company} href={"/jobs?company=" + encodeURIComponent(c.company)}>
-              {c.domain !== "natixis.com" && (
-                <img alt="" src={"/marks/" + c.domain + ".png"} loading="lazy" />
-              )}
+              <img alt="" src={"/marks/" + c.domain + ".png"} loading="lazy" />
               <div>
                 <strong>{c.company}</strong>
                 <small>

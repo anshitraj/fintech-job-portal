@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { count, date, type Job, type Report } from "../lib/types";
 import { useSaved, Currency, Rows, Detail } from "./Jobs";
+import { sharedOn } from "../lib/discovery.mjs";
 import { readProfile, score } from "../lib/match";
 
 const limit = 20;
@@ -27,6 +28,7 @@ const filters = [
   "type",
   "days",
   "min",
+  "discovery",
   "paid",
   "visa",
 ];
@@ -118,6 +120,7 @@ export function Directory() {
     const days = Number(get("days"));
     const ranked = [];
     for (const job of data.jobs) {
+      if (!sharedOn(job.id, get("discovery"))) continue;
       if (saved && !state.saved.includes(job.id)) continue;
       if (choices.some((k) => get(k) !== job[k])) continue;
       if (days && (!job.posted || job.posted < Date.now() - days * 86400000)) continue;
@@ -165,7 +168,11 @@ export function Directory() {
         {key !== "sort" && <option value="">{label}</option>}
         {values.map((v) => (
           <option key={v} value={v}>
-            {key === "days" ? "Past " + v + " days" : v}
+            {key === "days"
+              ? "Past " + v + " days"
+              : key === "discovery" && v === "Social"
+                ? "X + LinkedIn"
+                : v}
           </option>
         ))}
       </select>
@@ -173,7 +180,9 @@ export function Directory() {
   }
   const reset = "/jobs" + (saved ? "?saved=1" : match ? "?match=1" : "");
   const active = filters.filter((k) => get(k));
-  const extra = active.filter((k) => !["mode", "q", "sector", "location", "region"].includes(k)).length;
+  const extra = active.filter(
+    (k) => !["mode", "q", "sector", "location", "region", "discovery"].includes(k),
+  ).length;
   function move(page: number) {
     change("page", String(page), true);
     document.getElementById("list")?.scrollIntoView({ block: "start" });
@@ -259,6 +268,7 @@ export function Directory() {
           {select("mode", "Work setup", choices.mode)}
           {select("sector", "Sector", choices.sector)}
           {select("region", "Country / region", choices.region)}
+          {select("discovery", "All sources", ["Social", "X", "LinkedIn"])}
           {data && <Currency code={code} onChange={(v) => change("currency", v)} fx={data.report.fx} />}
           {!!active.length && (
             <a className="clear" href={reset}>
@@ -306,6 +316,12 @@ export function Directory() {
           </div>
         )}
       </div>
+      {get("discovery") && (
+        <p className="discoveryNote">
+          Found on {get("discovery") === "Social" ? "X or LinkedIn" : get("discovery")}. Only roles still
+          listed on company hiring boards appear here. Dates come from those boards.
+        </p>
+      )}
       {error && (
         <p className="error">
           Unable to refresh listings. <a href={reset}>Try again</a>

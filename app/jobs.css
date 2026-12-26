@@ -2,6 +2,23 @@
 .breakdown {
   min-height: 80svh;
 }
+.directory .discoveryNote {
+  margin: -15px 0 24px;
+  font-size: 14px;
+  color: #48576b;
+  line-height: 1.5;
+}
+.jobName .sharedOn,
+.drawer .sharedOn {
+  display: inline;
+  color: #174eb8;
+  font-weight: 500;
+  font-size: 13px;
+}
+.drawer p.sharedOn {
+  display: block;
+  margin: 10px 0 0;
+}
 .directory {
   padding: 56px 0 92px;
 }
