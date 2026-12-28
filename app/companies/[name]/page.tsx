@@ -2,9 +2,9 @@ import { list } from "../../../lib/catalog";
 import { notFound } from "next/navigation";
 import { Mark } from "../../../components/Jobs";
 import { since } from "../../../lib/types";
-import { companyPath, jobPath, pageMeta } from "../../../lib/seo";
+import { companyPath, jobPath, pageMeta, pageSegment } from "../../../lib/seo";
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }) {
-  const { name } = await params;
+  const name = pageSegment((await params).name);
   return pageMeta(
     companyPath(name),
     name + " careers | Fintech Jobs",
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
 }
 export const dynamic = "force-dynamic";
 export default async function Company({ params }: { params: Promise<{ name: string }> }) {
-  const { name } = await params;
+  const name = pageSegment((await params).name);
   const roles = list().filter((j) => j.company === name);
   if (!roles.length) notFound();
   const employer = roles[0];

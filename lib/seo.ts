@@ -21,6 +21,14 @@ export function pageMeta(path: string, title: string, description: string) {
       : {}),
   };
 }
+// App Router pages receive the encoded segment. Route handlers already decode theirs.
+export function pageSegment(raw: string) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return "";
+  }
+}
 export const jobPath = (id: string) => "/jobs/" + encodeURIComponent(id);
 export const companyPath = (name: string) => "/companies/" + encodeURIComponent(name);
 export const safeJson = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c");

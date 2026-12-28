@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { findJob } from "../../../lib/catalog";
-import { companyPath, jobPath, jobSchema, pageMeta, safeJson } from "../../../lib/seo";
+import { companyPath, jobPath, jobSchema, pageMeta, pageSegment, safeJson } from "../../../lib/seo";
 import { date } from "../../../lib/types";
 import { Mark } from "../../../components/Jobs";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 const getRole = cache((id: string) => {
-  const job = findJob(id);
+  const job = findJob(pageSegment(id));
   if (!job || URL.parse(job.url)?.protocol !== "https:") notFound();
   return job;
 });

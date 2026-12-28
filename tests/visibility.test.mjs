@@ -1,10 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jobSchema, pageMeta, safeJson, jobPath } from "../lib/seo.ts";
+import { jobSchema, pageMeta, safeJson, jobPath, pageSegment, companyPath } from "../lib/seo.ts";
 import { portalRequest } from "../lib/request.ts";
 import robots from "../app/robots.ts";
 const origin = "https://portal.example";
 process.env.SITE_URL = origin;
+test("encoded job identifiers and multiword company names round-trip once", () => {
+  for (const value of [
+    "g-employer:6307225004",
+    "a-employer:38%2F23",
+    "Solana Labs",
+    "Bank & Co",
+    "Crédit Paris",
+  ]) {
+    for (const path of [jobPath, companyPath])
+      assert.equal(pageSegment(path(value).split("/").at(-1)), value);
+  }
+  assert.equal(pageSegment("%zz"), "");
+});
 test("same site sibling origins cannot perform cookie-authenticated writes", () => {
   const request = (headers) =>
     portalRequest(
