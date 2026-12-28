@@ -2,12 +2,39 @@ import { notifySubscribers } from "../lib/alerts.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { database } from "../lib/database.mjs";
+import nodemailer from "nodemailer";
+import { mail } from "../lib/mail.ts";
 import { email } from "../lib/emails.ts";
 import { unsubscribeKey, unsubscribe } from "../lib/unsubscribe.ts";
 import { sendReceipts } from "../lib/receipts.ts";
 
 process.env.NODE_ENV = "test";
 const base = "https://jobs.example";
+test("outgoing messages carry the inline brand image with no remote logo requests", async (t) => {
+  const prior = { ...process.env };
+  t.after(() => {
+    for (const key of ["MAIL_FROM", "SITE_URL", "SMTP_URL"]) {
+      if (prior[key]) process.env[key] = prior[key];
+      else delete process.env[key];
+    }
+  });
+  process.env.SITE_URL = base;
+  process.env.MAIL_FROM = "local@example.invalid";
+  process.env.SMTP_URL = "smtp://example.invalid";
+  const stream = nodemailer.createTransport({ streamTransport: true, buffer: true });
+  let mime;
+  t.mock.method(nodemailer, "createTransport", () => ({
+    async sendMail(data) {
+      mime = (await stream.sendMail(data)).message.toString("utf8");
+    },
+  }));
+  await mail("applicant@example.invalid", { kind: "welcome" });
+  assert.match(mime, /Content-ID: <mark@fintech.jobs>/i);
+  assert.match(mime, /Content-Type: image\/png/);
+  assert.match(mime, /Content-Disposition: inline/);
+  assert.match(mime, /Content-Type: text\/plain/);
+  assert.match(mime, /Content-Type: text\/html/);
+});
 test("account emails use the configured origin, contain no alert opt-in and have a text alternative", () => {
   for (const payload of [
     { kind: "verify", url: base + "/verify?t=abc&a=b" },
@@ -20,6 +47,7 @@ test("account emails use the configured origin, contain no alert opt-in and have
     const mail = email(payload, base);
     assert.ok(mail.text.includes(mail.subject));
     assert.match(mail.html, /<html/);
+    assert.match(mail.html, /cid:mark@fintech.jobs/);
     assert.ok(!mail.headers);
     if (payload.kind === "code") assert.match(mail.text, /code123/);
     if (payload.kind === "payment") assert.match(mail.text, /₹199/);
@@ -33,14 +61,27 @@ test("digest escapes employer data and allows unsubscribing without a login", ()
     {
       kind: "updates",
       jobs: [
-        { id: "a:b &c", company: "A & B", title: "<img src=x>", mode: "Remote", location: "India" },
+        {
+          id: "a:b &c",
+          company: "A & B",
+          title: "<img src=x>",
+          mode: "Remote",
+          location: "India",
+          posted: Date.UTC(2026, 0, 2),
+          low: 1000000,
+          high: 1800000,
+          currency: "INR",
+        },
       ],
       views: 3,
       unsubscribe: "f".repeat(48),
     },
     base,
   );
-  assert.doesNotMatch(mail.html, /<img/);
+  assert.deepEqual(mail.html.match(/<img [^>]+/g)?.length, 1);
+  assert.doesNotMatch(mail.html, /<img src=x/);
+  assert.match(mail.text, /Posted 2 Jan 2026/);
+  assert.match(mail.html, /INR 1,000,000–1,800,000/);
   assert.match(mail.html, /&lt;img src=x&gt;/);
   assert.match(mail.text, /a%3Ab%20%26c/);
   assert.match(mail.text, /3 new page views/);

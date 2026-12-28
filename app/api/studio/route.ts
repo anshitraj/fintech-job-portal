@@ -1,3 +1,4 @@
+import { portalRequest } from "../../../lib/request";
 import { currentUser } from "../../../lib/auth";
 import { membership, consume, remaining, reserveAI } from "../../../lib/membership";
 import { readResume } from "../../../lib/resume";
@@ -9,11 +10,7 @@ import { vertexConfig } from "../../../lib/vertex";
 import { tailorWithGemini } from "../../../lib/ai-tailor";
 export async function POST(req: Request) {
   const fail = (error: string, status: number) => Response.json({ error }, { status });
-  if (
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return fail("Invalid request.", 403);
+  if (!portalRequest(req)) return fail("Invalid request.", 403);
   const user = await currentUser();
   if (!user) return fail("Please sign in.", 401);
   const plan = membership(user.id);
@@ -47,7 +44,8 @@ export async function POST(req: Request) {
     };
     if (body.action === "tailor-ai") {
       const config = vertexConfig();
-      if (!config) return fail("AI tailoring is unavailable. You can still use basic tailoring.", 503);
+      if (!config)
+        return fail("AI tailoring is unavailable. You can still use basic tailoring.", 503);
       if (![primary, ...others].every((j) => j.description?.trim()))
         return fail("This posting has no job description. Choose another job.", 422);
       const finish = reserveAI(user.id, plan.tier);

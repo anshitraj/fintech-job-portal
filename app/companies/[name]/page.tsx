@@ -2,9 +2,18 @@ import { list } from "../../../lib/catalog";
 import { notFound } from "next/navigation";
 import { Mark } from "../../../components/Jobs";
 import { since } from "../../../lib/types";
+import { companyPath, jobPath, pageMeta } from "../../../lib/seo";
+export async function generateMetadata({ params }: { params: Promise<{ name: string }> }) {
+  const { name } = await params;
+  return pageMeta(
+    companyPath(name),
+    name + " careers | Fintech Jobs",
+    "Explore current openings at " + name + ", hiring locations and work arrangements.",
+  );
+}
 export const dynamic = "force-dynamic";
 export default async function Company({ params }: { params: Promise<{ name: string }> }) {
-  const name = decodeURIComponent((await params).name);
+  const { name } = await params;
   const roles = list().filter((j) => j.company === name);
   if (!roles.length) notFound();
   const employer = roles[0];
@@ -55,7 +64,7 @@ export default async function Company({ params }: { params: Promise<{ name: stri
       <h2>Current openings</h2>
       {roles.slice(0, 12).map((j) => (
         <article key={j.id}>
-          <a className="textLink" href={link + "&job=" + encodeURIComponent(j.id)}>
+          <a className="textLink" href={jobPath(j.id)}>
             {j.title} ↗
           </a>
           <small>

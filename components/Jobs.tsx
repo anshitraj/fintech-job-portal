@@ -30,7 +30,7 @@ export function useSaved() {
   return { saved, toggle, gate };
 }
 type Saved = ReturnType<typeof useSaved>;
-export function Mark({ job }: { job: Job }) {
+export function Mark({ job }: { job: Pick<Job, "domain"> }) {
   return (
     <span className="mark">
       <img alt="" loading="lazy" src={"/marks/" + job.domain + ".png"} />

@@ -21,16 +21,33 @@ export type Inputs = {
 export const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 export const isNote = (channel: Channel) => channel === "LinkedIn connection note";
 export const isDM = (channel: Channel) => channel === "LinkedIn message" || channel === "X DM";
-export function countLabel(channel: Channel, body: string) {
-  return isNote(channel)
-    ? Array.from(body).length + " / 199 characters"
-    : countWords(body) +
-        " words" +
-        (isDM(channel) ? " · Aim for 15–35" : channel === "Cold email" ? " · Aim for 25–55" : "");
+export const recipients = ["Hiring manager", "Recruiter", "Founder", "Employee"] as const;
+export type Recipient = (typeof recipients)[number];
+export const goals = ["Consideration", "Referral", "Introduction", "Project review"] as const;
+export type Goal = (typeof goals)[number];
+export function countLabel(channel: Channel, body: string, recipient?: Recipient, goal?: Goal) {
+  if (isNote(channel)) return Array.from(body).length + " / 199 characters · Aim for 120–190";
+  const range =
+    channel === "Cover letter"
+      ? ""
+      : channel === "X DM"
+        ? "20–45"
+        : goal === "Referral"
+          ? "60–100"
+          : channel === "Cold email"
+            ? "75–120"
+            : recipient === "Recruiter"
+              ? "45–75"
+              : recipient === "Founder"
+                ? "35–70"
+                : recipient === "Hiring manager"
+                  ? "50–90"
+                  : "45–90";
+  return countWords(body) + " words" + (range ? " · Aim for " + range : "");
 }
 
 const generic =
-  /\b(?:i saw|saw (?:your|the)|caught my eye|what made me write|this excites me|excited (?:about|to)|thrilled|stood out to me|i hope (?:this (?:email|message|note) finds you well|you(?:'re| are) (?:doing )?well)|i came across|i(?:'ve| have) been following|i(?:'m| am) reaching out|i wanted to reach out|passionate|results[- ]driven|dynamic|detail[- ]oriented|self[- ]starter|go[- ]getter|leverag(?:e[ds]?|ing)|synerg(?:y|ies)|spearhead(?:ed|ing)?|drive impact|value[- ]add|cutting[- ]edge|innovative(?: solutions)?|i believe i(?:'d| would) be a great fit|i(?:'d| would) be a great asset|pick your brain|mission resonates with me|aligns with my values|in today's (?:fast[- ]paced world|landscape)|i am confident that my skills|looking forward to hearing from you|please find attached my resume|let me know your thoughts|love what you(?:'re| are) building|love your content)\b|—|it(?:'s| is) not [^.!?]+[,;] it(?:'s| is) /i;
+  /\b(?:i saw|saw (?:your|the)|caught my eye|what made me write|this excites me|excited (?:about|to)|thrilled|stood out to me|i hope (?:this (?:email|message|note) finds you well|you(?:'re| are) (?:doing )?well)|i came across|i(?:'ve| have) been following|i(?:'m| am) reaching out|i wanted to reach out|passionate|results[- ]driven|dynamic|detail[- ]oriented|self[- ]starter|go[- ]getter|leverag(?:e[ds]?|ing)|synerg(?:y|ies)|spearhead(?:ed|ing)?|drive impact|value[- ]add|cutting[- ]edge|innovative(?: solutions)?|i believe i(?:'d| would) be a great fit|i(?:'d| would) be a great asset|pick your brain|mission resonates with me|aligns with my values|in today's (?:fast[- ]paced world|landscape)|i am confident that my skills|looking forward to hearing from you|please find attached my resume|let me know your thoughts|love what you(?:'re| are) building|love your content)\b|it(?:'s| is) not [^.!?]+[,;] it(?:'s| is) /i;
 const banned = (text: string) => text.replaceAll("’", "'").match(generic)?.[0];
 const links = /https?:\/\/[^\s]+/gi;
 export function validUrl(value: string) {
@@ -93,12 +110,9 @@ export function checkInputs(channel: Channel, v: Inputs) {
   if (/[.!?]\s+[A-Z]/.test(hook) || hook.includes("?"))
     issues.push("Keep the observation to one sentence without a question.");
   if (!isNote(channel)) {
-    if (!v.proof.trim() || (!/\d/.test(v.proof) && !validUrl(v.link.trim())))
-      issues.push("Include a result with a number or a link to your work.");
+    if (!v.proof.trim()) issues.push("Include a specific example of your work.");
     if (v.link.trim() && !validUrl(v.link.trim()))
       issues.push("Use a full http or https proof link.");
-    if (!v.question.trim().endsWith("?") || countWords(v.question) < 2)
-      issues.push("Finish with a single, easy question.");
   }
   return issues;
 }
@@ -116,7 +130,7 @@ export function checkDraft(channel: Channel, subject: string, body: string) {
         subject.trim(),
       ))
   )
-    issues.push("Name the role and company in 3–14 words.");
+    issues.push("Use a specific subject of 3–14 words.");
   const plain = body.replace(links, "");
   const problem = banned((channel === "Cold email" ? subject + "\n" : "") + plain);
   if (problem) issues.push("Replace “" + problem.trim() + "” with your own words.");
@@ -135,11 +149,7 @@ export function checkDraft(channel: Channel, subject: string, body: string) {
     const urls = body.match(links) ?? [];
     if (urls.length > 1 || urls.some((s) => !validUrl(s)))
       issues.push("Use at most one working link to your work.");
-    if (!urls.length && !/\d/.test(plain))
-      issues.push("Add a measurable result or a public proof link.");
-    if (questions !== 1) issues.push("Ask exactly one question.");
-    if (channel === "Cold email" && count > 85) issues.push("Keep the email to 85 words or fewer.");
-    if (isDM(channel) && count > 60) issues.push("Keep the message to 60 words or fewer.");
+    if (questions > 1) issues.push("Keep one clear request.");
   }
   return issues;
 }
@@ -168,7 +178,9 @@ export function followUp(thread: Thread, fact: string, now = Date.now()) {
     now < due || needsFact || invalid
       ? ""
       : update
-        ? sentence(update) + " Want the details?"
-        : "Are you still interviewing for this role?";
+        ? "One update since my last message. " +
+          sentence(update) +
+          " Happy to share more if that would help."
+        : "Is the team still considering candidates for this role? I’d be happy to send over a relevant work sample if useful.";
   return { due, until: due + 3 * 86400000, body, needsFact, invalid: Boolean(invalid) };
 }

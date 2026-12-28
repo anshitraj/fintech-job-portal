@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compose, checkDraft, checkInputs, gmailDraft, followUp } from "../lib/outreach.ts";
+import {
+  countLabel,
+  compose,
+  checkDraft,
+  checkInputs,
+  gmailDraft,
+  followUp,
+} from "../lib/outreach.ts";
 
 const info = {
   name: "Anika Rao",
@@ -32,12 +39,11 @@ test("connection note skips the pitch, question and links and stays under 200 ch
   assert.ok(checkDraft(channel, "", note + " Can you refer me?").length);
   assert.ok(checkDraft(channel, "", note.padEnd(200, "x")).length);
 });
-test("block missing evidence, generic hooks, empty subjects, filler and overlong drafts", () => {
+test("block missing evidence, generic hooks, empty subjects and filler", () => {
   const draft = compose("Cold email", "Demo", info);
   for (const changes of [
     { hook: "I love your company." },
-    { proof: "I built a reporting tool.", link: "" },
-    { question: "Let’s chat." },
+    { proof: "", link: "" },
     { link: "javascript:alert(1)" },
   ])
     assert.ok(checkInputs("Cold email", { ...info, ...changes }).length);
@@ -48,9 +54,27 @@ test("block missing evidence, generic hooks, empty subjects, filler and overlong
     "I’m reaching out to you.",
     "It’s not a feature, it’s a service.",
     "Hello! Thanks!",
-    "a ".repeat(155),
   ])
     assert.ok(checkDraft("Cold email", info.subject, extra + " " + draft).length);
+});
+test("word counts guide writers without requiring a number, link or question", () => {
+  for (const [channel, recipient, goal, range] of [
+    ["Cold email", "Recruiter", "Consideration", "75–120"],
+    ["LinkedIn message", "Founder", "Consideration", "35–70"],
+    ["LinkedIn message", "Hiring manager", "Consideration", "50–90"],
+    ["LinkedIn message", "Recruiter", "Consideration", "45–75"],
+    ["LinkedIn message", "Employee", "Referral", "60–100"],
+    ["X DM", "Founder", "Consideration", "20–45"],
+  ]) {
+    const draft = compose(channel, "Stripe", {
+      ...info,
+      proof: "I built a reconciliation tool.",
+      link: "",
+      question: "Happy to show you the project.",
+    });
+    assert.deepEqual(checkDraft(channel, info.subject, draft + " more".repeat(110)), []);
+    assert.ok(countLabel(channel, draft, recipient, goal).includes(range));
+  }
 });
 test("Gmail gets edited subject and exact body, with no automatic send", () => {
   const body = compose("Cold email", "Demo", info);

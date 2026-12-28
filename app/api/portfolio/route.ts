@@ -1,14 +1,10 @@
+import { portalRequest } from "../../../lib/request";
 import { currentUser } from "../../../lib/auth";
 import { database } from "../../../lib/database.mjs";
 import { randomUUID } from "node:crypto";
 export async function POST(req: Request) {
   const user = await currentUser();
-  if (
-    !user ||
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return new Response(null, { status: 403 });
+  if (!user || !portalRequest(req)) return new Response(null, { status: 403 });
   const db = database();
   const input = await req.json().catch(() => null);
   if (input?.action === "remove" && typeof input.id === "string") {
@@ -36,14 +32,8 @@ export async function POST(req: Request) {
     }
   }
   const id = randomUUID();
-  db.prepare("INSERT INTO showcase (id,owner,title,body,url,author,created) VALUES(?,?,?,?,?,?,?)").run(
-    id,
-    user.id,
-    input.title.trim(),
-    input.body.trim(),
-    url,
-    user.name,
-    Date.now(),
-  );
+  db.prepare(
+    "INSERT INTO showcase (id,owner,title,body,url,author,created) VALUES(?,?,?,?,?,?,?)",
+  ).run(id, user.id, input.title.trim(), input.body.trim(), url, user.name, Date.now());
   return Response.json({ id });
 }

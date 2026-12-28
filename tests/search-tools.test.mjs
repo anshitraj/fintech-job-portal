@@ -103,9 +103,9 @@ test("Gemini shortlist rejects hallucinated evidence, wrong indices and repeated
   );
   assert.deepEqual(ranked, [{ id: "p", skill: "SQL", evidence: "payment failures" }]);
 });
-test("short drafts pass without filler and intentional typos touch DM questions only", () => {
+test("outreach identifies the job without filler, invented claims or deliberate typos", () => {
   for (const channel of ["Cold email", "LinkedIn message", "X DM"]) {
-    const render = (n) =>
+    const render = () =>
       renderPattern(
         channel,
         playbook(channel),
@@ -117,19 +117,18 @@ test("short drafts pass without filler and intentional typos touch DM questions 
           contact: "",
           hook: "",
           link: "",
-          ask: askFor(channel, n),
+          ask: askFor(channel),
         },
       );
-    const draft = render(0);
+    const draft = render();
     assert.deepEqual(checkDraft(channel, draft.subject, draft.body), []);
-    assert.match(draft.body, /^I cut reconciliation from 95 to 30 minutes\./);
-    assert.doesNotMatch(draft.body, /teh|caught my eye|I saw|excites/i);
-    if (channel === "Cold email") assert.deepEqual(render(2), draft);
-    else {
-      assert.match(render(1).body, /teh/);
-      assert.match(render(2).body, /Woudl|Doess/);
-      assert.match(render(2).body, /Payments Analyst/);
-    }
+    assert.match(draft.body, /I cut reconciliation from 95 to 30 minutes\./);
+    assert.match(draft.body, /Payments Analyst/);
+    assert.match(draft.body, /Stripe/);
+    assert.doesNotMatch(
+      draft.body,
+      /teh|Woudl|Doess|caught my eye|I saw|excites|undefined|\[Name\]/i,
+    );
     for (const opener of ["I saw the opening.", "It caught my eye.", "This excites me."])
       assert.ok(checkDraft(channel, draft.subject, opener + " " + draft.body).length);
   }

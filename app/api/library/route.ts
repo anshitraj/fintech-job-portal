@@ -1,3 +1,5 @@
+import { portalRequest } from "../../../lib/request";
+import { versionStore } from "../../../lib/version-store";
 import { currentUser } from "../../../lib/auth";
 import { database } from "../../../lib/database.mjs";
 import { membership } from "../../../lib/membership";
@@ -8,11 +10,7 @@ export async function POST(req: Request) {
   const reply = (data: object, status = 200) =>
     Response.json(data, { status, headers: { "Cache-Control": "private,no-store" } });
   const fail = (error: string, status = 400) => reply({ error }, status);
-  if (
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return fail("Invalid request.", 403);
+  if (!portalRequest(req)) return fail("Invalid request.", 403);
   const user = await currentUser();
   if (!user) return fail("Please sign in again.", 401);
   if (Number(req.headers.get("content-length")) > 180000) return fail("Request too large.", 413);
@@ -33,12 +31,23 @@ export async function POST(req: Request) {
         return fail("Add resume content and check field lengths first.");
       if (db.prepare("SELECT count(*) n FROM versions WHERE owner=?").get(owner).n >= 30)
         return fail("Delete a version before saving another (30 maximum).");
-      db.prepare("INSERT INTO versions(owner,label,content,stamp) VALUES(?,?,?,?)").run(
-        owner,
-        label,
-        JSON.stringify(cv),
-        Date.now(),
-      );
+      try {
+        const store = versionStore();
+        const ref = await store.save(owner, cv);
+        let inserted = false;
+        try {
+          inserted = !!db
+            .prepare(
+              "INSERT INTO versions(owner,label,content,stamp) SELECT ?,?,?,? WHERE (SELECT count(*) FROM versions WHERE owner=?)<30",
+            )
+            .run(owner, label, ref, Date.now(), owner).changes;
+        } finally {
+          if (!inserted) await store.remove(owner, ref);
+        }
+        if (!inserted) return fail("Delete a version before saving another (30 maximum).");
+      } catch {
+        return fail("Private storage unavailable. Your edits are still in this tab.", 503);
+      }
     } else {
       const query =
         typeof input.query === "string" && input.query.length <= 3000
@@ -56,22 +65,33 @@ export async function POST(req: Request) {
     }
   } else if (action !== "list") {
     if (!Number.isSafeInteger(id)) return fail("Invalid selection.");
-    if (action === "remove")
-      db.prepare(
-        versions
-          ? "DELETE FROM versions WHERE owner=? AND id=?"
-          : "DELETE FROM searches WHERE owner=? AND id=?",
-      ).run(owner, id);
+    if (versions && (action === "restore" || action === "remove")) {
+      const row = db.prepare("SELECT content FROM versions WHERE owner=? AND id=?").get(owner, id);
+      if (!row) return fail("Version unavailable.", 404);
+      try {
+        const store = versionStore();
+        if (action === "restore") {
+          const cv = await store.restore(owner, row.content);
+          return cv ? reply({ cv }) : fail("Version unavailable.", 404);
+        }
+        await store.remove(owner, row.content);
+        db.prepare("DELETE FROM versions WHERE owner=? AND id=? AND content=?").run(
+          owner,
+          id,
+          row.content,
+        );
+      } catch {
+        return fail("Couldn’t access private storage. Try again later.", 503);
+      }
+    } else if (!versions && action === "remove")
+      db.prepare("DELETE FROM searches WHERE owner=? AND id=?").run(owner, id);
     else if (!versions && action === "toggle")
       db.prepare("UPDATE searches SET alerts=? WHERE owner=? AND id=?").run(
         Number(input.alerts === true),
         owner,
         id,
       );
-    else if (versions && action === "restore") {
-      const row = db.prepare("SELECT content FROM versions WHERE owner=? AND id=?").get(owner, id);
-      return row ? reply({ cv: JSON.parse(row.content) }) : fail("Version unavailable.", 404);
-    } else return fail("Unknown action.");
+    else return fail("Unknown action.");
   }
   return reply({
     items: db

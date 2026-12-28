@@ -1,14 +1,11 @@
+import { portalRequest } from "../../../lib/request";
 import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
 import { database } from "../../../lib/database.mjs";
 import { findJob } from "../../../lib/catalog";
 
 export async function POST(req: Request) {
-  if (
-    req.headers.get("sec-fetch-site") === "cross-site" ||
-    !req.headers.get("content-type")?.startsWith("application/json")
-  )
-    return new Response(null, { status: 403 });
+  if (!portalRequest(req)) return new Response(null, { status: 403 });
   const { job, reason } = await req.json();
   if (
     typeof job !== "string" ||

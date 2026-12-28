@@ -3,9 +3,11 @@ import { useState, useEffect, useRef } from "react";
 import { ArrowLeft, Copy } from "lucide-react";
 import { PlaybookWriter } from "./PlaybookWriter";
 import { useAccount } from "./Account";
-import { readProfile } from "../lib/match";
+import { askFor } from "../lib/playbook";
 import {
   channels,
+  recipients,
+  type Recipient,
   compose,
   countLabel,
   checkDraft,
@@ -102,6 +104,7 @@ function ThreadReview({ storageKey, copy }: { storageKey: string; copy: (s: stri
                   {next.body && (
                     <>
                       <p>{next.body}</p>
+                      <small>Aim for 20–40 words. Skip if they’ve replied.</small>
                       <div className="toolLinks">
                         <button className="btn plain" onClick={() => copy(next.body)}>
                           Copy follow-up
@@ -138,7 +141,7 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
   const [channel, select] = useState<Channel>("Cold email");
   const [address, recipient] = useState("");
   const [target, person] = useState("");
-  const [purpose, choose] = useState("Hiring manager");
+  const [purpose, choose] = useState<Recipient>("Hiring manager");
   const [input, set] = useState<Inputs>(() => ({
     name: user?.name || "",
     role: job.title,
@@ -146,10 +149,10 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
     hook: "",
     proof: "",
     common: "",
-    link: readProfile().link || "",
+    link: "",
     voice: "",
     subject: job.title + " at " + job.company,
-    question: "Are you interviewing for the " + job.title + " role?",
+    question: "",
   }));
   const [saved, show] = useState<SavedDraft>();
   const [submitted, attempt] = useState(false);
@@ -274,20 +277,15 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
                     <select
                       value={purpose}
                       onChange={(e) => {
-                        choose(e.target.value);
-                        change(
-                          "question",
-                          e.target.value === "Employee"
-                            ? "Would you feel comfortable referring me for this role?"
-                            : e.target.value === "Founder"
-                              ? "Can I send you a short example?"
-                              : "Are you interviewing for the " + job.title + " role?",
-                        );
+                        const audience = e.target.value as Recipient;
+                        choose(audience);
+                        if (!input.question || input.question === askFor(channel, purpose))
+                          change("question", askFor(channel, audience));
                       }}
                     >
-                      <option>Hiring manager</option>
-                      <option>Founder</option>
-                      <option>Employee</option>
+                      {recipients.map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
                     </select>
                   </label>
                 </div>
@@ -350,21 +348,19 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
                 {!cover && (
                   <>
                     <label>
-                      Proof link
+                      Proof link (optional)
                       <input
                         type="url"
                         value={input.link}
                         onChange={(e) => change("link", e.target.value)}
                         placeholder="https://…"
                       />
-                      <small>
-                        Use one public project or portfolio link. A measured result also works.
-                      </small>
+                      <small>Only share a link the recipient can open.</small>
                     </label>
                     <label>
-                      One question
+                      Closing line (optional)
                       <input
-                        required
+                        placeholder="One request or an offer to share more"
                         maxLength={160}
                         value={input.question}
                         onChange={(e) => change("question", e.target.value)}
@@ -428,7 +424,7 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
               </details>
             )}
             <div className="draftCheck">
-              <strong>{countLabel(channel, current.body)}</strong>
+              <strong>{countLabel(channel, current.body, purpose)}</strong>
               {submitted && issues.length > 0 && (
                 <ul role="alert">
                   {issues.map((t) => (
@@ -461,7 +457,7 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
             />
           </label>
           <div className="draftCheck">
-            <strong>{countLabel(channel, saved.body)}</strong>
+            <strong>{countLabel(channel, saved.body).split(" · ")[0]}</strong>
             {issues.length ? (
               <ul role="alert">
                 {issues.map((t) => (

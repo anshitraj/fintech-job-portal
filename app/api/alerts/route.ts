@@ -1,15 +1,11 @@
+import { portalRequest } from "../../../lib/request";
 import { randomBytes } from "node:crypto";
 import { currentUser } from "../../../lib/auth";
 import { database } from "../../../lib/database.mjs";
 import { mail, mailEnabled } from "../../../lib/mail";
 export async function POST(req: Request) {
   const user = await currentUser();
-  if (
-    !user ||
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return new Response(null, { status: 403 });
+  if (!user || !portalRequest(req)) return new Response(null, { status: 403 });
   const db = database();
   const input = await req.json().catch(() => null);
   const alert = db

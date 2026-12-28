@@ -6,6 +6,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
+    "setup:check": "node scripts/check-setup.mjs",
+    "brand": "node scripts/brand.mjs",
+    "storage:setup": "node scripts/setup-storage.mjs",
     "reports": "node scripts/reports.mjs",
     "sync": "node scripts/sync.mjs",
     "test": "node --test tests/*.test.mjs"
@@ -16,6 +19,7 @@
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource/instrument-serif": "^6.0.0",
     "@myriaddreamin/typst-ts-node-compiler": "^0.7.0",
+    "@supabase/supabase-js": "2.121.0",
     "better-auth": "^1.7.32",
     "fflate": "^0.8.4",
     "google-auth-library": "^11.4.1",
@@ -29,11 +33,13 @@
     "stripe": "^23.4.0"
   },
   "devDependencies": {
+    "@next/env": "16.5.3",
     "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "prettier": "^3.10.3",
+    "sharp": "0.35.6",
     "typescript": "^5.9.3"
   },
   "private": true,

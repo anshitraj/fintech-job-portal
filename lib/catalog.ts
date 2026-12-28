@@ -35,6 +35,7 @@ export function list(preview = false): Job[] {
 }
 export function findJob(id: string) {
   return database()
-    .prepare(`SELECT ${fields},description,url FROM jobs WHERE id=? AND ${active}`)
-    .get(id, ...times()) as (Job & { description: string; url: string }) | undefined;
+    .prepare(`SELECT ${fields},description,url,expires FROM jobs WHERE id=? AND ${active}`)
+    .get(id, ...times()) as
+    (Job & { description: string; url: string; expires: number | null }) | undefined;
 }

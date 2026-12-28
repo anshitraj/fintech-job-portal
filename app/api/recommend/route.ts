@@ -1,3 +1,4 @@
+import { portalRequest } from "../../../lib/request";
 import { currentUser } from "../../../lib/auth";
 import { findJob, list } from "../../../lib/catalog";
 import { database } from "../../../lib/database.mjs";
@@ -5,11 +6,7 @@ import { recommend, shortlist } from "../../../lib/recommend";
 import { vertexConfig } from "../../../lib/vertex";
 export async function POST(req: Request) {
   const fail = (error: string, status: number) => Response.json({ error }, { status });
-  if (
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return fail("Invalid request", 403);
+  if (!portalRequest(req)) return fail("Invalid request", 403);
   const user = await currentUser();
   if (!user) return fail("Please sign in.", 401);
   const config = vertexConfig();

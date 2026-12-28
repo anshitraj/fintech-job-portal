@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import nodemailer from "nodemailer";
 import { email, siteOrigin, type Notice } from "./emails.ts";
 
@@ -18,6 +20,15 @@ export async function mail(to: string, notice: Notice) {
     to: { address: to, name: "" },
     disableFileAccess: true,
     disableUrlAccess: true,
+    attachments: [
+      {
+        filename: "fintech-jobs.png",
+        cid: "mark@fintech.jobs",
+        contentType: "image/png",
+        contentDisposition: "inline",
+        content: readFileSync(join(process.cwd(), "public", "brand.png")),
+      },
+    ],
     ...email(notice, process.env.SITE_URL!),
   });
 }

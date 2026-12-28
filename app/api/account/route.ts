@@ -1,3 +1,4 @@
+import { portalRequest } from "../../../lib/request";
 import { currentUser, providers } from "../../../lib/auth";
 import { database } from "../../../lib/database.mjs";
 import { vertexConfig } from "../../../lib/vertex";
@@ -23,11 +24,7 @@ export async function GET() {
   );
 }
 export async function POST(req: Request) {
-  if (
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return new Response(null, { status: 403 });
+  if (!portalRequest(req)) return new Response(null, { status: 403 });
   const user = await currentUser();
   if (!user) return new Response(null, { status: 401 });
   const { job, stage, headline } = await req.json();

@@ -1,3 +1,4 @@
+import { portalRequest } from "../../../lib/request";
 import { currentUser } from "../../../lib/auth";
 import { findJob } from "../../../lib/catalog";
 import { database } from "../../../lib/database.mjs";
@@ -9,20 +10,18 @@ export async function POST(req: Request) {
   const respond = (data: object, status = 200) =>
     Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
   const fail = (error: string, status: number) => respond({ error }, status);
-  if (
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return fail("Invalid request.", 403);
+  if (!portalRequest(req)) return fail("Invalid request.", 403);
   const user = await currentUser();
   if (!user) return fail("Sign in to match your experience.", 401);
   const config = vertexConfig();
   if (!config) return fail("Gemini isn’t configured. You can still write manually.", 503);
-  if (Number(req.headers.get("content-length")) > 60000) return fail("Use a shorter selection.", 413);
+  if (Number(req.headers.get("content-length")) > 60000)
+    return fail("Use a shorter selection.", 413);
   const body = await req.json().catch(() => null);
   const job = typeof body?.job === "string" && findJob(body.job);
   if (!job) return fail("This posting is no longer listed.", 410);
-  if (!job.description?.trim()) return fail("There’s no description to match for this posting.", 422);
+  if (!job.description?.trim())
+    return fail("There’s no description to match for this posting.", 422);
   if (typeof body.achievements !== "string" || body.achievements.length > 14000)
     return fail("Use up to 14,000 characters.", 400);
   const lines = achievementLines(body.achievements);

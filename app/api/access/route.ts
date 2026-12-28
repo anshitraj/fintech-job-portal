@@ -1,3 +1,4 @@
+import { portalRequest } from "../../../lib/request";
 import { currentUser } from "../../../lib/auth";
 import { membership } from "../../../lib/membership";
 import { confirm } from "../../../lib/billing";
@@ -5,8 +6,7 @@ import { offer } from "../../../lib/plans";
 import Stripe from "stripe";
 
 export async function POST(request: Request) {
-  if (!request.headers.get("Content-Type")?.startsWith("application/json"))
-    return new Response(null, { status: 415 });
+  if (!portalRequest(request)) return new Response(null, { status: 415 });
   const owner = (await currentUser())?.id;
   if (!owner) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const body = await request.json();

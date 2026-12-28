@@ -1,3 +1,5 @@
+import { pageMeta, safeJson } from "../lib/seo";
+import { siteOrigin } from "../lib/emails";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { Demo } from "../components/Demo";
@@ -48,10 +50,36 @@ const faq = [
     "Only the resume builder, PDF exports, tailored reworks and auto-apply tools need a paid plan. Every job and direct application is free. Auto-apply helps fill supported forms and leaves you in control of submission.",
   ],
 ];
+export function generateMetadata() {
+  return pageMeta(
+    "/",
+    "Fintech Jobs — Finance, fintech & crypto careers",
+    "Find finance, payments and crypto jobs worldwide. Browse current openings, compare salaries and apply directly on employer sites.",
+  );
+}
 export default function Home() {
   const stats = report();
   return (
     <main>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJson({
+            "@context": "https://schema.org",
+            "@graph": [
+              { "@type": "WebSite", name: "fintech.jobs", url: siteOrigin() },
+              {
+                "@type": "FAQPage",
+                mainEntity: faq.map(([name, text]) => ({
+                  "@type": "Question",
+                  name,
+                  acceptedAnswer: { "@type": "Answer", text },
+                })),
+              },
+            ],
+          }),
+        }}
+      />
       <section className="hero">
         <Image className="sky" src={sky} alt="" fill preload sizes="100vw" />
         <div className="constellation" aria-hidden="true">

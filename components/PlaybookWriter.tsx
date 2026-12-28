@@ -4,8 +4,16 @@ import { FileText, Wand2 } from "lucide-react";
 import { useAccount } from "./Account";
 import { readDocument } from "../lib/read-document";
 import { readResume, importText } from "../lib/resume";
-import { readProfile } from "../lib/match";
-import { checkDraft, countLabel, isNote, validUrl } from "../lib/outreach";
+import {
+  checkDraft,
+  countLabel,
+  isNote,
+  validUrl,
+  recipients,
+  goals,
+  type Recipient,
+  type Goal,
+} from "../lib/outreach";
 import {
   achievementLines,
   achievements,
@@ -36,42 +44,54 @@ export function PlaybookWriter({
     return cv ? achievements(cv) : "";
   });
   const [pairs, setPairs] = useState<Pair[]>([]);
-  const [selected, pick] = useState(0);
+  const [choices, pick] = useState<Partial<Record<OutreachChannel, string[]>>>({});
+  const [recipient, audience] = useState<Recipient>("Hiring manager");
+  const [goal, intent] = useState<Goal>("Consideration");
+  const [background, introduce] = useState("");
+  const [location, locate] = useState(job.location?.split(/[,;]/)[0].trim() || "");
   const [contact, person] = useState("");
   const [name, setName] = useState(user?.name || "");
-  const [link, proofLink] = useState(readProfile().link || "");
-  const [hook, observe] = useState("");
+  const [link, proofLink] = useState("");
+  const [notes, setNotes] = useState<Partial<Record<OutreachChannel, string>>>({});
+  const hook = notes[channel] || "";
   const [busy, working] = useState(false);
   const [error, fail] = useState("");
   const [manual, setManual] = useState(!aiOutreach);
   const [detail, topic] = useState("");
-  const [proof, example] = useState("");
+
   const [custom, edit] = useState<Partial<Record<OutreachChannel, Pattern>>>({});
   const [savedChannel, notify] = useState<string>("");
   const [role, shorten] = useState(job.title);
   const key = "playbook:" + uid + ":" + channel;
-  const template: Pattern =
-    custom[channel] ?? JSON.parse(localStorage.getItem(key) ?? "null") ?? playbook(channel);
-  const match =
-    manual || !aiOutreach ? { detail: detail.trim(), proof: proof.trim() } : pairs[selected];
-  const ready = !!(match?.proof && match?.detail);
+  const override = custom[channel] ?? JSON.parse(localStorage.getItem(key) ?? "null");
+  const template: Pattern = override ?? playbook(channel, recipient, goal);
   const lines = achievementLines(source);
   const note = isNote(channel);
-  const [questions, setQuestions] = useState<Partial<Record<OutreachChannel, string>>>({});
-  const question = questions[channel]?.trim();
-  const [typos, setTypos] = useState<Partial<Record<OutreachChannel, number>>>({});
-  const casual =
-    !question &&
-    (channel === "X DM" || channel === "LinkedIn message") &&
-    template.body === playbook(channel).body;
+  const [closings, close] = useState<Partial<Record<OutreachChannel, string>>>({});
+  const limit =
+    note || channel === "X DM" || !template.body.includes("[Proofs]")
+      ? 1
+      : channel === "Cold email"
+        ? 3
+        : 2;
+  const candidates = manual ? lines.map((proof) => ({ proof, detail: detail.trim() })) : pairs;
+  const selected = (choices[channel] ?? (manual ? [] : pairs.slice(0, limit).map((p) => p.proof)))
+    .slice(0, limit)
+    .map((proof) => candidates.find((c) => c.proof === proof))
+    .filter((m): m is Pair => !!m);
+  const match = selected[0];
+  const ready = !!match || (note && !!hook.trim() && !template.body.includes("[Proof"));
   const output = ready
-    ? renderPattern(channel, template, match, {
+    ? renderPattern(channel, template, match || { proof: "", detail: "" }, {
         company: job.company,
         role,
         contact,
         name,
         hook,
-        ask: question || askFor(channel, casual ? typos[channel] : 0),
+        location,
+        background,
+        additional: selected.slice(1).map((p) => p.proof),
+        ask: closings[channel]?.trim() || askFor(channel, recipient, goal),
         link,
       })
     : undefined;
@@ -79,14 +99,19 @@ export function PlaybookWriter({
   const problems = [...patternIssues];
   if (output) {
     problems.push(...checkDraft(channel, output.subject, output.body));
-    if (!note && !link.trim() && !/\d/.test(match.proof))
-      problems.push(
-        "This achievement has no number. Add a public proof link or choose another result.",
-      );
+    if ((template.body + template.subject).includes("[Detail]") && !match?.detail)
+      problems.push("Choose a job detail or remove [Detail] from your wording.");
+    if (!contact.trim() && (template.body + template.subject).includes("[First name]"))
+      problems.push("Enter the recipient’s first name or use [Greeting].");
     if (!note && link.trim() && !validUrl(link.trim())) problems.push("Enter a full public URL.");
     if (channel === "Cold email" && !name.trim()) problems.push("Add your name for the sign-off.");
     if (!role.trim()) problems.push("Enter the role you want.");
-    if (manual && !job.description.replace(/\s+/g, " ").includes(match.detail))
+    if (
+      manual &&
+      template.body.concat(template.subject).includes("[Detail]") &&
+      detail.trim() &&
+      !job.description.replace(/\s+/g, " ").includes(detail.trim())
+    )
       problems.push("Copy the job detail directly from the description.");
   }
   function changeTemplate(next: Pattern) {
@@ -96,10 +121,10 @@ export function PlaybookWriter({
   function changeSource(value: string) {
     setSource(value);
     setPairs([]);
-    pick(0);
+    pick({});
     fail("");
-    example("");
-    setManual(!aiOutreach);
+
+    setManual(!aiOutreach || manual);
   }
   async function load(file: File) {
     working(true);
@@ -134,7 +159,7 @@ export function PlaybookWriter({
         return;
       }
       setPairs(data.matches);
-      pick(0);
+      pick({});
       setManual(false);
     } catch {
       fail("Couldn’t reach Gemini. Select your own example or try again.");
@@ -147,9 +172,29 @@ export function PlaybookWriter({
       <p className="writerHint">
         Your wording stays fixed.{" "}
         {aiOutreach
-          ? "Gemini pairs a detail from the posting with a result from your resume."
-          : "Select a job detail and your own proof. Gemini is currently disconnected."}
+          ? "Gemini picks up to three examples from your resume that fit the job. You choose which ones to use."
+          : "Choose examples from your resume. Gemini is currently disconnected."}
       </p>
+      {!note && (
+        <div className="draftPair">
+          <label>
+            Write to
+            <select value={recipient} onChange={(e) => audience(e.target.value as Recipient)}>
+              {recipients.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Goal
+            <select value={goal} onChange={(e) => intent(e.target.value as Goal)}>
+              {goals.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <div className="draftPair">
         <label>
           First name of recipient
@@ -160,6 +205,12 @@ export function PlaybookWriter({
           <input value={role} onChange={(e) => shorten(e.target.value)} />
         </label>
       </div>
+      {!note && channel !== "X DM" && (
+        <label>
+          Job location (optional)
+          <input value={location} onChange={(e) => locate(e.target.value)} />
+        </label>
+      )}
       <div className="writerTools">
         <strong>Your achievements</strong>
         <label className="btn plain">
@@ -211,10 +262,11 @@ export function PlaybookWriter({
             className="textLink"
             onClick={() => {
               setManual(!manual);
+              pick({});
               fail("");
             }}
           >
-            {manual ? "Use Gemini picks" : "Pick my own"}
+            {manual ? (pairs.length ? "Use Gemini picks" : "Back to Gemini") : "Pick my own"}
           </button>
         </div>
       )}
@@ -229,90 +281,105 @@ export function PlaybookWriter({
             <summary>Read job description</summary>
             <p className="postingExtract">{job.description}</p>
           </details>
-          <label>
-            Exact phrase from the posting
-            <input
-              placeholder="e.g. daily settlement reconciliation"
-              value={detail}
-              onChange={(e) => {
-                topic(e.target.value);
-                setManual(true);
-              }}
-            />
-          </label>
-          <label>
-            Resume evidence
-            <select
-              value={proof}
-              onChange={(e) => {
-                example(e.target.value);
-                setManual(true);
-              }}
-            >
-              <option value="">Choose a result</option>
-              {lines.map((l) => (
-                <option key={l}>{l}</option>
-              ))}
-            </select>
-          </label>
-        </>
-      )}
-      {!manual && pairs.length > 0 && (
-        <fieldset className="proofChoices">
-          <legend>Check the match</legend>
-          {pairs.map((pair, i) => (
-            <label key={i}>
-              <input
-                type="radio"
-                checked={i === selected}
-                onChange={() => pick(i)}
-                name="achievement"
-              />
-              <span>
-                <strong>“{pair.detail}”</strong>
-                <small>{pair.proof}</small>
-              </span>
+          {template.body.concat(template.subject).includes("[Detail]") && (
+            <label>
+              Exact phrase from the posting
+              <input value={detail} onChange={(e) => topic(e.target.value)} />
             </label>
-          ))}
-          <small>Use a result only if it genuinely connects to the work in this job.</small>
-          <details>
-            <summary>Check the original posting</summary>
-            <p className="postingExtract">{job.description}</p>
-          </details>
-        </fieldset>
-      )}
-      {ready && (
-        <>
-          <label>
-            Personal note (optional)
-            <textarea
-              rows={2}
-              value={hook}
-              onChange={(e) => observe(e.target.value)}
-              placeholder="One sentence, only if it adds something."
-            />
-          </label>
-          {!note && (
-            <div className="draftPair">
-              <label>
-                Your name
-                <input value={name} onChange={(e) => setName(e.target.value)} />
-              </label>
-              <label>
-                One public proof link
-                <input
-                  type="url"
-                  value={link}
-                  placeholder="https://…"
-                  onChange={(e) => proofLink(e.target.value)}
-                />
-              </label>
-            </div>
           )}
         </>
       )}
+      {candidates.length > 0 && (
+        <fieldset className="proofChoices">
+          <legend>{manual ? "Resume evidence" : "Check the matches"}</legend>
+          <small>
+            Choose{" "}
+            {limit === 1 ? "one example" : "up to " + limit + " examples in the order you want"}.{" "}
+            {manual ? "" : "The job excerpt helps you check the fit. Only [Detail] inserts it."}
+          </small>
+          {candidates.map(({ proof, detail }) => {
+            const order = selected.findIndex((s) => s.proof === proof);
+            const checked = order >= 0;
+            return (
+              <label key={proof}>
+                <input
+                  type={limit === 1 ? "radio" : "checkbox"}
+                  checked={checked}
+                  disabled={busy || (limit !== 1 && !checked && selected.length >= limit)}
+                  onChange={() => {
+                    const old = selected.map((s) => s.proof);
+                    pick({
+                      ...choices,
+                      [channel]:
+                        limit === 1
+                          ? [proof]
+                          : checked
+                            ? old.filter((s) => s !== proof)
+                            : [...old, proof],
+                    });
+                  }}
+                />
+                <span>
+                  {checked && limit > 1 && <strong>{order + 1}. </strong>}
+                  {proof}
+                  {!manual && <small>Job description · {detail}</small>}
+                </span>
+              </label>
+            );
+          })}
+          {!manual && (
+            <details>
+              <summary>Check the original posting</summary>
+              <p className="postingExtract">{job.description}</p>
+            </details>
+          )}
+        </fieldset>
+      )}
+      {!note && (
+        <label>
+          Your background (optional)
+          <textarea
+            rows={2}
+            placeholder="One sentence in your own words about your current work."
+            value={background}
+            onChange={(e) => introduce(e.target.value)}
+          />
+        </label>
+      )}
+      <label>
+        {note
+          ? "Reason to connect (optional, replaces the resume example)"
+          : "Personal note (optional)"}
+        <textarea
+          rows={2}
+          value={hook}
+          onChange={(e) => setNotes({ ...notes, [channel]: e.target.value })}
+          placeholder="A real connection or something you worked on."
+        />
+      </label>
+      {ready && !note && (
+        <div className="draftPair">
+          <label>
+            Your name
+            <input value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            Proof link (optional)
+            <input
+              type="url"
+              value={link}
+              placeholder="https://…"
+              onChange={(e) => proofLink(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
       <details>
         <summary>Use my own wording</summary>
+        <small>
+          [Proof] uses the first example. [Proofs] uses your selection. [Ask] follows your goal.
+          [Detail] quotes the first matched job excerpt.
+        </small>
         <small>
           Only the bracketed fields change. Use these fields for names and company details so old
           facts don’t carry over.
@@ -356,7 +423,11 @@ export function PlaybookWriter({
             className="textLink"
             onClick={() => {
               localStorage.removeItem(key);
-              changeTemplate(playbook(channel));
+              const restored = { ...custom };
+              delete restored[channel];
+              edit(restored);
+              notify("");
+              close({ ...closings, [channel]: "" });
             }}
           >
             Restore playbook
@@ -371,35 +442,17 @@ export function PlaybookWriter({
         <div className="draftCheck">
           {!note && template.body.includes("[Ask]") && (
             <label>
-              Closing question (optional)
+              Closing line (optional)
               <input
-                placeholder="Use my own question"
-                value={questions[channel] || ""}
-                onChange={(e) => setQuestions({ ...questions, [channel]: e.target.value })}
+                placeholder={askFor(channel, recipient, goal)}
+                value={closings[channel] || ""}
+                onChange={(e) => close({ ...closings, [channel]: e.target.value })}
               />
-              <small>Include the role or team so they know which opening you mean.</small>
+              <small>Leave blank to use the suggested closing for your goal.</small>
             </label>
           )}
-          {casual && (
-            <label>
-              DM spelling
-              <select
-                value={typos[channel] || 0}
-                onChange={(e) => setTypos({ ...typos, [channel]: Number(e.target.value) })}
-              >
-                <option value={0}>Standard spelling</option>
-                <option value={1}>One deliberate typo</option>
-                <option value={2}>Two deliberate typos</option>
-              </select>
-              {!!typos[channel] && (
-                <small role="status">
-                  We added {typos[channel] === 1 ? "one typo" : "two typos"} on purpose for a
-                  hand-typed feel. Only you see this note. Check the last question before sharing.
-                </small>
-              )}
-            </label>
-          )}
-          <strong>{countLabel(channel, output.body)}</strong>
+          <strong>{countLabel(channel, output.body, recipient, goal)}</strong>
+          <small>Use the range as a guide. A relevant example is enough.</small>
           <div className="sampleDraft">
             {output.subject && <strong>{output.subject}</strong>}
             {output.body}

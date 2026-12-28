@@ -1,5 +1,6 @@
 "use client";
 
+import { markPath } from "../../lib/brand";
 import { useRef, useState } from "react";
 import { Globe } from "./Globe";
 import { Wordmark } from "./Wordmark";
@@ -101,10 +102,7 @@ export function Footer() {
         <div className={styles.identity}>
           <div className={styles.brand}>
             <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M0 13 9 3h31l-9 10zM0 26l9-10h22l-9 10zM0 39l9-10h13l-9 10z"
-              />
+              <path fill="currentColor" d={markPath} />
             </svg>
             fintech.jobs
           </div>

@@ -1,6 +1,7 @@
-import type { Job } from "./types";
+import { date, type Job } from "./types.ts";
 
-type Listing = Pick<Job, "title" | "company" | "id" | "location" | "mode">;
+type Listing = Pick<Job, "title" | "company" | "id" | "location" | "mode"> &
+  Partial<Pick<Job, "posted" | "first" | "currency" | "low" | "high">>;
 export type Notice =
   | { kind: "welcome" }
   | { kind: "verify" | "reset"; url: string }
@@ -109,7 +110,21 @@ export function email(notice: Notice, site: string) {
       foot = "You confirmed job and portfolio alerts in your dashboard.";
       for (const j of jobs) {
         const url = origin + "/jobs?job=" + encodeURIComponent(j.id);
-        const line = [j.company, j.location, j.mode].filter(Boolean).join(" · ");
+        const stamp = j.posted
+          ? "Posted " + date(j.posted)
+          : j.first
+            ? "First seen " + date(j.first)
+            : "";
+        const pay =
+          j.currency && j.low && j.high
+            ? j.currency +
+              " " +
+              j.low.toLocaleString("en-US") +
+              "–" +
+              j.high.toLocaleString("en-US") +
+              " / year"
+            : "";
+        const line = [j.company, j.location, j.mode, stamp, pay].filter(Boolean).join(" · ");
         detail += [j.title, line, url].join("\n") + "\n\n";
         extra +=
           '<div style="border-top:1px solid #e1e6ee;padding:15px 0"><a style="color:#1445bd;font-weight:bold;text-decoration:none" href="' +
@@ -152,7 +167,7 @@ export function email(notice: Notice, site: string) {
   <body style="margin:0;background:#f3f5f9;color:#10192b;font:16px/1.55 Arial,Helvetica,sans-serif">
   <div style="display:none;max-height:0;overflow:hidden">${escape(intro)}</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f5f9"><tr><td align="center" style="padding:30px 10px">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:white;border:1px solid #dfe5ee;border-top:4px solid #2455ed"><tr><td style="padding:28px 28px 0;font:bold 22px Arial;letter-spacing:-1px">fintech<span style="color:#2455ed">.jobs</span></td></tr>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:white;border:1px solid #dfe5ee;border-top:4px solid #2455ed"><tr><td style="padding:28px 28px 0;font:bold 22px Arial;letter-spacing:-1px"><img src="cid:mark@fintech.jobs" alt="" width="30" height="30" style="vertical-align:middle;margin-right:8px">fintech<span style="color:#2455ed">.jobs</span></td></tr>
   <tr><td style="padding:28px;overflow-wrap:anywhere"><h1 style="font:normal 32px/1.1 Georgia,serif;letter-spacing:-1px;margin:0 0 16px">${escape(subject)}</h1>
   <p style="margin:0 0 20px;color:#424e63">${escape(intro)}</p>
   ${extra || (detail ? '<div style="padding:16px;background:#f0f4ff;color:#143994;font:bold ' + (notice.kind === "code" ? "24px monospace;letter-spacing:2px" : "17px Arial") + '">' + escape(detail) + "</div>" : "")}
