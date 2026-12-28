@@ -74,7 +74,8 @@ function ThreadReview({ storageKey, copy }: { storageKey: string; copy: (s: stri
       ) : (
         <>
           <p>
-            Last marked sent on {day(thread.sent.at(-1)!)} · {thread.sent.length - 1} of 2 follow-ups
+            Last marked sent on {day(thread.sent.at(-1)!)} · {thread.sent.length - 1} of 2
+            follow-ups
           </p>
           {next ? (
             <>
@@ -147,8 +148,8 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
     common: "",
     link: readProfile().link || "",
     voice: "",
-    subject: "",
-    question: "Is this the kind of problem the role would cover?",
+    subject: job.title + " at " + job.company,
+    question: "Are you interviewing for the " + job.title + " role?",
   }));
   const [saved, show] = useState<SavedDraft>();
   const [submitted, attempt] = useState(false);
@@ -279,8 +280,8 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
                           e.target.value === "Employee"
                             ? "Would you feel comfortable referring me for this role?"
                             : e.target.value === "Founder"
-                              ? "Is this something your team is working on?"
-                              : "Is this the kind of problem the role would cover?",
+                              ? "Can I send you a short example?"
+                              : "Are you interviewing for the " + job.title + " role?",
                         );
                       }}
                     >
@@ -304,15 +305,15 @@ export function Draft({ job, back }: { job: Posting; back: () => void }) {
                       onChange={(e) => change("subject", e.target.value)}
                       placeholder="Payments engineer, your new retry flow"
                     />
-                    <small>3–8 words. Name your role or skill and one specific detail.</small>
+                    <small>Keep it short. The role and company are enough.</small>
                   </label>
                 )}
               </>
             )}
             <label>
-              {cover ? "Why this role?" : "What did you notice about " + job.company + "?"}
+              {cover ? "Why this role?" : note ? "Why connect?" : "Personal note (optional)"}
               <textarea
-                required
+                required={cover || note}
                 maxLength={600}
                 rows={2}
                 value={input.hook}

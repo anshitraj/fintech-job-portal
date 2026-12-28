@@ -8,24 +8,34 @@ export type OutreachChannel = Exclude<Channel, "Cover letter">;
 // Keep the playbook's wording separate from the model. Bracketed fields are
 // resolved locally, so changing a job never needs a rewritten template.
 const patterns: Record<OutreachChannel, string> = {
-  "Cold email":
-    "Hi [First name],\n\nI saw the [Role] opening at [Company]. [Hook]\n\n[Proof]\n\n[Ask]\n\n[Name]\n[Link]",
-  "LinkedIn message":
-    "Hi [First name], I saw the [Role] opening at [Company]. [Hook]\n\n[Proof]\n\n[Ask]\n\n[Name]\n[Link]",
-  "X DM":
-    "hey [First name], saw the [Role] opening at [Company]. [Hook]\n\n[Proof]\n\n[Ask]\n\n[Name]\n[Link]",
-  "LinkedIn connection note": "Hi [First name], [Hook] [Proof] I’d love to connect.",
+  "Cold email": "Hi [First name],\n\n[Proof]\n\n[Hook][Ask]\n\n[Name]\n[Link]",
+  "LinkedIn message": "Hi [First name], [Proof]\n\n[Hook][Ask]\n[Link]",
+  "X DM": "hey [First name], [Proof]\n[Hook][Ask]\n[Link]",
+  "LinkedIn connection note": "Hi [First name], [Proof] [Hook]",
 };
-
 export function playbook(channel: OutreachChannel): Pattern {
-  return { subject: channel === "Cold email" ? "[Role], [Detail]" : "", body: patterns[channel] };
+  return {
+    subject: channel === "Cold email" ? "[Role] at [Company]" : "",
+    body: patterns[channel],
+  };
 }
-export function askFor(channel: Channel) {
-  return channel === "Cold email"
-    ? "Is that the kind of problem this role would own?"
-    : channel === "X DM"
-      ? "Worth a chat?"
-      : "Is this role still open?";
+export function askFor(channel: Channel, typos = 0) {
+  if (channel === "Cold email") return "Does this role at [Company] include [Detail]?";
+  if (channel === "LinkedIn message")
+    return (
+      (typos > 1 ? "Woudl" : "Would") +
+      " I handle [Detail] in " +
+      (typos ? "teh" : "the") +
+      " [Role] position at [Company]?"
+    );
+  if (channel === "X DM")
+    return (
+      (typos > 1 ? "Doess" : "Does") +
+      " " +
+      (typos ? "teh" : "the") +
+      " [Role] at [Company] handle [Detail]?"
+    );
+  return "";
 }
 
 export function achievementLines(text: string) {
@@ -90,14 +100,18 @@ export function renderPattern(channel: OutreachChannel, pattern: Pattern, pair: 
     Link: v.link.trim(),
     Detail: pair.detail,
     Proof: firstPerson(pair.proof),
-    Hook:
-      v.hook.trim() ||
-      (isNote(channel)
-        ? "I saw “" + pair.detail + "” in the " + v.company + " posting."
-        : channel === "Cold email"
-          ? "The line about “" + pair.detail + "” is what made me write to you."
-          : "You mentioned “" + pair.detail + "”."),
-    Ask: v.ask.trim(),
+    Hook: v.hook.trim()
+      ? v.hook.trim() + (pattern.body === patterns[channel] && !isNote(channel) ? " " : "")
+      : isNote(channel)
+        ? "I’d like to connect about " + pair.detail + " at " + v.company + "."
+        : pattern.body === patterns[channel]
+          ? ""
+          : pair.detail,
+    Ask: v.ask
+      .trim()
+      .replace(/\[(Company|Role|Detail)\]/g, (_, k) =>
+        k === "Company" ? v.company : k === "Role" ? v.role : pair.detail,
+      ),
   };
   const fill = (s: string) =>
     s.replace(/\[([^\]\n]+)\]/g, (match, key: string) =>
@@ -113,9 +127,9 @@ export function patternErrors(channel: OutreachChannel, pattern: Pattern) {
   const issues = [];
   if (!pattern.body.includes("[Proof]"))
     issues.push("Keep [Proof] for the original resume achievement.");
-  if (!/\[(?:Hook|Detail)\]/.test(pattern.body))
+  if (!/\[(?:Hook|Detail|Ask)\]/.test(pattern.body))
     issues.push("Use [Hook] or [Detail] for the specific reason you’re writing.");
-  if (!/\[Company\]/.test(pattern.body) && !isNote(channel))
+  if (!/\[(?:Company|Ask)\]/.test(pattern.body) && !isNote(channel))
     issues.push("Keep [Company] so each message uses the right employer.");
   if (
     /\[[^\]\n]*\]/.test(

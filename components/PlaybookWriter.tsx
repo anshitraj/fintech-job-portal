@@ -52,10 +52,18 @@ export function PlaybookWriter({
   const key = "playbook:" + uid + ":" + channel;
   const template: Pattern =
     custom[channel] ?? JSON.parse(localStorage.getItem(key) ?? "null") ?? playbook(channel);
-  const match = manual || !aiOutreach ? { detail: detail.trim(), proof: proof.trim() } : pairs[selected];
+  const match =
+    manual || !aiOutreach ? { detail: detail.trim(), proof: proof.trim() } : pairs[selected];
   const ready = !!(match?.proof && match?.detail);
   const lines = achievementLines(source);
   const note = isNote(channel);
+  const [questions, setQuestions] = useState<Partial<Record<OutreachChannel, string>>>({});
+  const question = questions[channel]?.trim();
+  const [typos, setTypos] = useState<Partial<Record<OutreachChannel, number>>>({});
+  const casual =
+    !question &&
+    (channel === "X DM" || channel === "LinkedIn message") &&
+    template.body === playbook(channel).body;
   const output = ready
     ? renderPattern(channel, template, match, {
         company: job.company,
@@ -63,7 +71,7 @@ export function PlaybookWriter({
         contact,
         name,
         hook,
-        ask: askFor(channel),
+        ask: question || askFor(channel, casual ? typos[channel] : 0),
         link,
       })
     : undefined;
@@ -72,9 +80,11 @@ export function PlaybookWriter({
   if (output) {
     problems.push(...checkDraft(channel, output.subject, output.body));
     if (!note && !link.trim() && !/\d/.test(match.proof))
-      problems.push("This achievement has no number. Add a public proof link or choose another result.");
+      problems.push(
+        "This achievement has no number. Add a public proof link or choose another result.",
+      );
     if (!note && link.trim() && !validUrl(link.trim())) problems.push("Enter a full public URL.");
-    if (!note && !name.trim()) problems.push("Add your name for the sign-off.");
+    if (channel === "Cold email" && !name.trim()) problems.push("Add your name for the sign-off.");
     if (!role.trim()) problems.push("Enter the role you want.");
     if (manual && !job.description.replace(/\s+/g, " ").includes(match.detail))
       problems.push("Copy the job detail directly from the description.");
@@ -178,8 +188,8 @@ export function PlaybookWriter({
         placeholder="Paste one result per line. Include the actual numbers, tools or project outcomes."
       />
       <small>
-        {lines.length} usable {lines.length === 1 ? "line" : "lines"}. Remove private details. Files stay
-        on your device.
+        {lines.length} usable {lines.length === 1 ? "line" : "lines"}. Remove private details. Files
+        stay on your device.
         {aiOutreach
           ? " Matching shares only the listed achievements and job details with Google Vertex AI."
           : ""}
@@ -252,7 +262,12 @@ export function PlaybookWriter({
           <legend>Check the match</legend>
           {pairs.map((pair, i) => (
             <label key={i}>
-              <input type="radio" checked={i === selected} onChange={() => pick(i)} name="achievement" />
+              <input
+                type="radio"
+                checked={i === selected}
+                onChange={() => pick(i)}
+                name="achievement"
+              />
               <span>
                 <strong>“{pair.detail}”</strong>
                 <small>{pair.proof}</small>
@@ -269,12 +284,12 @@ export function PlaybookWriter({
       {ready && (
         <>
           <label>
-            Your own opening line (optional)
+            Personal note (optional)
             <textarea
               rows={2}
               value={hook}
               onChange={(e) => observe(e.target.value)}
-              placeholder="A specific observation or shared connection. Leave blank to use the job detail."
+              placeholder="One sentence, only if it adds something."
             />
           </label>
           {!note && (
@@ -299,8 +314,8 @@ export function PlaybookWriter({
       <details>
         <summary>Use my own wording</summary>
         <small>
-          Only the bracketed fields change. Use these fields for names and company details so old facts
-          don’t carry over.
+          Only the bracketed fields change. Use these fields for names and company details so old
+          facts don’t carry over.
         </small>
         <div className="patternTags">
           {tags.map((t) => (
@@ -354,6 +369,36 @@ export function PlaybookWriter({
       </details>
       {output && (
         <div className="draftCheck">
+          {!note && template.body.includes("[Ask]") && (
+            <label>
+              Closing question (optional)
+              <input
+                placeholder="Use my own question"
+                value={questions[channel] || ""}
+                onChange={(e) => setQuestions({ ...questions, [channel]: e.target.value })}
+              />
+              <small>Include the role or team so they know which opening you mean.</small>
+            </label>
+          )}
+          {casual && (
+            <label>
+              DM spelling
+              <select
+                value={typos[channel] || 0}
+                onChange={(e) => setTypos({ ...typos, [channel]: Number(e.target.value) })}
+              >
+                <option value={0}>Standard spelling</option>
+                <option value={1}>One deliberate typo</option>
+                <option value={2}>Two deliberate typos</option>
+              </select>
+              {!!typos[channel] && (
+                <small role="status">
+                  We added {typos[channel] === 1 ? "one typo" : "two typos"} on purpose for a
+                  hand-typed feel. Only you see this note. Check the last question before sharing.
+                </small>
+              )}
+            </label>
+          )}
           <strong>{countLabel(channel, output.body)}</strong>
           <div className="sampleDraft">
             {output.subject && <strong>{output.subject}</strong>}

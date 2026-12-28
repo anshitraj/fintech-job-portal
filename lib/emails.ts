@@ -94,11 +94,11 @@ export function email(notice: Notice, site: string) {
         ? jobs.length +
           " new fintech " +
           (jobs.length === 1 ? "job matches" : "jobs match") +
-          " your profile"
+          " your preferences"
         : "New views on your portfolio";
       intro = [
         jobs.length
-          ? "These openings match the role or skills in your profile. Open a job to check the details and apply directly."
+          ? "These openings match your searches or profile. Open a job to check the details and apply directly."
           : "",
         viewsText,
       ]

@@ -1,0 +1,128 @@
+.library {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.library p,
+.library small {
+  display: block;
+  color: #555f72;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 4px 0;
+}
+.library form,
+.library label {
+  display: grid;
+  gap: 10px;
+}
+.library input:not([type="checkbox"]),
+.library select,
+.library textarea,
+.draftCheck select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d9dfe9;
+  padding: 11px;
+  background: white;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+}
+.library .libActions select {
+  width: auto;
+}
+.library article {
+  border-top: 1px solid #dde1ea;
+  padding: 16px 0 2px;
+}
+.libActions,
+.library label.tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.libActions {
+  justify-content: space-between;
+}
+.library label.tick input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+}
+.library summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 550;
+  padding: 8px 0;
+}
+details.library {
+  display: block;
+  margin: 12px 0;
+}
+.library .btn {
+  justify-self: start;
+}
+.activity {
+  background: white;
+  align-content: start;
+  padding: clamp(18px, 3vw, 38px);
+  border: 1px solid #dedede;
+  border-radius: 12px;
+}
+.applicationWarning {
+  padding: 12px 15px;
+  border-left: 3px solid #da8b1c;
+  color: #663d03 !important;
+  background: #fff7e8;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 12px 0;
+}
+.applicationWarning a {
+  text-decoration: underline;
+}
+.employer {
+  max-width: 860px;
+  margin: auto;
+}
+.employer .libActions {
+  justify-content: flex-start;
+  gap: 22px;
+}
+.employer h1 {
+  font-size: clamp(32px, 5vw, 60px);
+}
+.employer .mark {
+  width: 64px;
+  height: 64px;
+}
+.companyStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #f6f8fe;
+  border: 1px solid #e0e6f5;
+  border-radius: 8px;
+}
+.companyStats div {
+  padding: clamp(10px, 3vw, 28px);
+  font-size: 14px;
+  color: #44516a;
+}
+.companyStats strong {
+  display: block;
+  font-size: 30px;
+  color: var(--ink);
+}
+@media (max-width: 680px) {
+  .directory .resultsBar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .directory .resultsBar strong {
+    width: 100%;
+  }
+}

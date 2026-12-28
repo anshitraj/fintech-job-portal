@@ -21,21 +21,24 @@ const information: Record<string, React.ReactNode> = {
   ),
   Terms: (
     <p>
-      Jobs are published by employers. Confirm the role, location, availability and pay on the employer’s
-      site before applying. Application drafts are editable templates.
+      Jobs are published by employers. Confirm the role, location, availability and pay on the
+      employer’s site before applying. Application drafts are editable templates.
     </p>
   ),
   Privacy: (
     <p>
       Public matching reads your PDF or DOCX in your browser. Matching uses skills in this tab. An
-      optional LinkedIn link is included in local drafts. Your saved roles, application stages, profile
-      headline, signup answers, purchases and tool usage are stored with your account. Your original file
-      and master resume stay in this tab. Studio text goes to our server for tailoring and PDF export. If
-      you choose Gemini, Google Vertex AI receives selected job descriptions and your resume sections for
-      tailoring or work examples for outreach. We exclude separate contact fields. Check your text for
-      personal details before sharing. Drafts stay on this device. Portfolio pages are public only after
-      you publish them. Email alerts are optional. The extension holds prepared details in browser memory
-      and checks for expiry after ten minutes.
+      optional LinkedIn link is included in local drafts. Your saved roles, application stages,
+      profile headline, signup answers, purchases and tool usage are stored with your account. The
+      original file stays in this tab. Named resume versions, including contact details, are stored
+      in your account until deleted. We also store saved searches, alert choices and application
+      history. Optional AI recommendations send the profile text you review and job details to
+      Google Vertex AI. Studio text goes to our server for tailoring and PDF export. If you choose
+      Gemini, Google Vertex AI receives selected job descriptions and your resume sections for
+      tailoring or work examples for outreach. We exclude separate contact fields. Check your text
+      for personal details before sharing. Drafts stay on this device. Portfolio pages are public
+      only after you publish them. Email alerts are optional. The extension holds prepared details
+      in browser memory and checks for expiry after ten minutes.
     </p>
   ),
   "Cookie preferences": (
@@ -64,9 +67,9 @@ function destination(title: string, label: string) {
   if (label === "All jobs") return "/jobs";
   if (label === "Internships") return "/jobs?type=Internship";
   if (title === "Find jobs") return "/jobs?mode=" + label.split(" ")[0];
-  return ({ "How it works": "/#how", Pricing: "/#pricing", FAQs: "/#faq" } as Record<string, string>)[
-    label
-  ];
+  return (
+    { "How it works": "/#how", Pricing: "/#pricing", FAQs: "/#faq" } as Record<string, string>
+  )[label];
 }
 
 function Arrow() {
@@ -197,7 +200,11 @@ export function Footer() {
         }}
       >
         <div>
-          <button className={styles.close} aria-label="Close" onClick={() => dialog.current?.close()}>
+          <button
+            className={styles.close}
+            aria-label="Close"
+            onClick={() => dialog.current?.close()}
+          >
             ×
           </button>
           <h2 id="footer-title">{selection}</h2>

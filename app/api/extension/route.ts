@@ -14,7 +14,7 @@ export async function GET(req: Request) {
       : new URL(req.url).origin;
   const manifest = {
     name: "Fintech Jobs",
-    version: "1.0.0",
+    version: "1.1.0",
     manifest_version: 3,
     description: "Fill a reviewed Fintech Jobs application on the selected job page.",
     action: { default_popup: "popup.html" },

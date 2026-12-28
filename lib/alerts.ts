@@ -1,4 +1,5 @@
-import { database } from "./database.mjs";
+import { searchFilter } from "./search.ts";
+import { database, read } from "./database.mjs";
 import { list } from "./catalog.ts";
 import { keywords, score } from "./match.ts";
 import { mail, mailEnabled } from "./mail.ts";
@@ -23,12 +24,32 @@ export async function notifySubscribers(now = Date.now(), deliver = mail) {
       const views = Number(user.total) - Number(user.views);
       const sendViews = views > 0 && Number(user.lastViews) < now - 3600000;
       let matches: ReturnType<typeof list> = [];
-      if (digest && user.headline) {
-        const terms = keywords(String(user.headline));
+      if (digest) {
+        const rates = read("fx")?.rates || { USD: 1 };
+        const filters = db
+          .prepare("SELECT query FROM searches WHERE owner=? AND alerts=1")
+          .all(user.owner)
+          .map((row: { query: string }) =>
+            searchFilter(new URLSearchParams(row.query), rates, now),
+          );
+        const applied = new Set(
+          db
+            .prepare(
+              "SELECT DISTINCT job FROM activity WHERE owner=? AND stage IN ('Applied','Interview','Offer')",
+            )
+            .all(user.owner)
+            .map((r: { job: string }) => r.job),
+        );
+
+        const terms = keywords(String(user.headline || ""));
         const top = jobs
           .filter((j) => j.first > Math.max(now - 86400000, Number(user.lastDigest)))
           .map((j) => ({ j, s: score(j, terms) }))
-          .filter((t) => t.s > 0)
+          .filter(
+            ({ j, s }) =>
+              !applied.has(j.id) &&
+              (filters.length ? filters.some((f: (job: typeof j) => boolean) => f(j)) : s > 0),
+          )
           .sort((a, b) => b.s - a.s)
           .slice(0, 8);
         matches = top.map(({ j }) => j);

@@ -13,25 +13,11 @@ import {
 } from "lucide-react";
 import { count, date, type Job, type Report } from "../lib/types";
 import { useSaved, Currency, Rows, Detail } from "./Jobs";
-import { sharedOn } from "../lib/discovery.mjs";
+import { filters, searchFilter } from "../lib/search";
+import { SearchLibrary } from "./SearchLibrary";
 import { readProfile, score } from "../lib/match";
 
 const limit = 20;
-const filters = [
-  "q",
-  "location",
-  "mode",
-  "sector",
-  "region",
-  "company",
-  "level",
-  "type",
-  "days",
-  "min",
-  "discovery",
-  "paid",
-  "visa",
-];
 function unique(items: string[]) {
   return [...new Set(items.filter(Boolean))].sort();
 }
@@ -110,37 +96,12 @@ export function Directory() {
   const sort = get("sort") || (match ? "Best match" : "Newest");
   const filtered = useMemo(() => {
     if (!data) return [];
-    const q = get("q").toLowerCase().trim().split(/\s+/).filter(Boolean);
-    const location = get("location").trim().toLowerCase();
-    const choices = ["sector", "company", "mode", "level", "type", "region"].filter((k) =>
-      get(k),
-    ) as (keyof Job)[];
     const rates = data.report.fx.rates;
-    const floor = Number(get("min")) || 0;
-    const days = Number(get("days"));
+    const accepts = searchFilter(params, rates);
     const ranked = [];
     for (const job of data.jobs) {
-      if (!sharedOn(job.id, get("discovery"))) continue;
-      if (saved && !state.saved.includes(job.id)) continue;
-      if (choices.some((k) => get(k) !== job[k])) continue;
-      if (days && (!job.posted || job.posted < Date.now() - days * 86400000)) continue;
-      if ((get("paid") && !job.low) || (get("visa") && !job.visa)) continue;
+      if (!accepts(job) || (saved && !state.saved.includes(job.id))) continue;
       const pay = job.currency && job.high ? job.high / rates[job.currency] || 0 : 0;
-      if (floor > 0 && pay * (rates[code] || 1) < floor) continue;
-      if (location) {
-        const places = (job.location + " " + job.region)
-          .toLowerCase()
-          .replaceAll("bangalore", "bengaluru")
-          .replaceAll("gurgaon", "gurugram");
-        if (
-          !places.includes(
-            location.replaceAll("bangalore", "bengaluru").replaceAll("gurgaon", "gurugram"),
-          )
-        )
-          continue;
-      }
-      const content = [job.title, job.company, job.sector, job.mode, job.skills].join(" ").toLowerCase();
-      if (!q.every((word) => content.includes(word))) continue;
       const points = match ? score(job, terms) : 0;
       if (match && points === 0) continue;
       ranked.push({ job, pay, points });
@@ -269,7 +230,9 @@ export function Directory() {
           {select("sector", "Sector", choices.sector)}
           {select("region", "Country / region", choices.region)}
           {select("discovery", "All sources", ["Social", "X", "LinkedIn"])}
-          {data && <Currency code={code} onChange={(v) => change("currency", v)} fx={data.report.fx} />}
+          {data && (
+            <Currency code={code} onChange={(v) => change("currency", v)} fx={data.report.fx} />
+          )}
           {!!active.length && (
             <a className="clear" href={reset}>
               Clear all <X size={14} />
@@ -310,16 +273,16 @@ export function Directory() {
               Visa sponsorship
             </label>
             <small>
-              Minimum pay compares the top of the published annual range. Experience is inferred from
-              titles. Unspecified fields are excluded when filtering.
+              Minimum pay compares the top of the published annual range. Experience is inferred
+              from titles. Unspecified fields are excluded when filtering.
             </small>
           </div>
         )}
       </div>
       {get("discovery") && (
         <p className="discoveryNote">
-          Found on {get("discovery") === "Social" ? "X or LinkedIn" : get("discovery")}. Only roles still
-          listed on company hiring boards appear here. Dates come from those boards.
+          Found on {get("discovery") === "Social" ? "X or LinkedIn" : get("discovery")}. Only roles
+          still listed on company hiring boards appear here. Dates come from those boards.
         </p>
       )}
       {error && (
@@ -338,6 +301,7 @@ export function Directory() {
             <strong aria-live="polite">
               {count(filtered.length)} {filtered.length === 1 ? "job" : "jobs"}
             </strong>
+            {!saved && !match && <SearchLibrary query={params.toString()} />}
             {select(
               "sort",
               "Sort by",
@@ -375,13 +339,21 @@ export function Directory() {
           )}
           {pages > 1 && (
             <div className="pagination">
-              <button aria-label="Previous page" onClick={() => move(page - 1)} disabled={page <= 1}>
+              <button
+                aria-label="Previous page"
+                onClick={() => move(page - 1)}
+                disabled={page <= 1}
+              >
                 <ChevronLeft size={18} />
               </button>
               <span>
                 Page {page} of {pages}
               </span>
-              <button aria-label="Next page" onClick={() => move(page + 1)} disabled={page >= pages}>
+              <button
+                aria-label="Next page"
+                onClick={() => move(page + 1)}
+                disabled={page >= pages}
+              >
                 <ChevronRight size={18} />
               </button>
             </div>
@@ -390,7 +362,8 @@ export function Directory() {
             {data.report.checked && (
               <>Employer feeds checked since {new Date(data.report.checked).toLocaleString()}. </>
             )}
-            Approximate conversions via <a href="https://www.exchangerate-api.com/">ExchangeRate-API</a>
+            Approximate conversions via{" "}
+            <a href="https://www.exchangerate-api.com/">ExchangeRate-API</a>
             {data.report.fx.time ? " on " + date(data.report.fx.time) : ""}.{" "}
             <a href="/results">View coverage</a>
           </p>

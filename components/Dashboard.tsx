@@ -17,6 +17,10 @@ import {
   Upload,
   Settings2,
 } from "lucide-react";
+import { Activity, Warning } from "./Activity";
+import { Recommendations } from "./Recommendations";
+import { Searches } from "./SearchLibrary";
+import { Sparkles, BookmarkPlus } from "lucide-react";
 import { useAccount } from "./Account";
 import { useSaved, Detail, Mark } from "./Jobs";
 import { JobChat, Alerts } from "./Extras";
@@ -42,6 +46,7 @@ export function Dashboard() {
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (new URLSearchParams(location.search).get("panel") === "alerts") open("alerts");
+    if (new URLSearchParams(location.search).get("panel") === "tracker") switchTo("Tracker");
     update(readProfile().terms);
     let live = true;
     function load() {
@@ -72,7 +77,8 @@ export function Dashboard() {
         location.assign("/#pricing");
         return;
       }
-      if (!action) switchTo("Saved");
+      if (action === "searches") open("searches");
+      else if (!action) switchTo("Saved");
       return;
     }
     if (action === "studio" || action === "auto") {
@@ -99,16 +105,11 @@ export function Dashboard() {
     () => new Map(account.saved.map((x) => [x.job, x.stage])),
     [account.saved],
   );
-  const updated = useMemo(
-    () => new Map(account.saved.map((x) => [x.job, x.updated])),
-    [account.saved],
-  );
   const ranked = useMemo(() => {
     const list = [];
     for (const job of data?.jobs || []) {
       const stage = stages.get(job.id);
-      if ((view === "Saved" && !stage) || (view === "Tracker" && (!stage || stage === "Saved")))
-        continue;
+      if (view === "Saved" && !stage) continue;
       if (
         query &&
         ![job.title, job.location, job.company, job.region, job.mode]
@@ -121,10 +122,8 @@ export function Dashboard() {
       if (terms.length && !weight && view === "Jobs") continue;
       list.push({ job, weight, stage, match: terms.length ? overlap(job, terms).percent : 0 });
     }
-    if (view === "Tracker")
-      return list.sort((a, b) => (updated.get(b.job.id) ?? 0) - (updated.get(a.job.id) ?? 0));
     return list.sort((a, b) => b.match - a.match || b.weight - a.weight);
-  }, [data, view, stages, query, terms, updated]);
+  }, [data, view, stages, query, terms]);
   const current = ranked.find((r) => r.job.id === selected)?.job || ranked[0]?.job;
   const job =
     dialog === "job" && selected ? data?.jobs.find((j) => j.id === selected) || current : current;
@@ -187,6 +186,14 @@ export function Dashboard() {
               {name}
             </button>
           ))}
+          <button onClick={() => open("ai")}>
+            <Sparkles size={18} />
+            AI matches
+          </button>
+          <button onClick={() => open("searches")}>
+            <BookmarkPlus size={18} />
+            Saved searches
+          </button>
           <button onClick={() => open("chat")}>
             <MessageSquare size={18} />
             Job chat
@@ -216,150 +223,164 @@ export function Dashboard() {
             Sign out
           </button>
         </aside>
-        <div className="board">
-          <div className="boardList">
-            <div className="boardHeader">
-              <div>
-                <h1>
-                  {view === "Jobs"
-                    ? terms.length
-                      ? "Matched jobs"
-                      : "Latest jobs"
-                    : view === "Saved"
-                      ? "Saved jobs"
-                      : "Applications"}
-                </h1>
-                <p>
-                  {view === "Jobs"
-                    ? terms.length
-                      ? "Ranked by your skills and role."
-                      : "Add skills to personalize your matches."
-                    : view === "Tracker"
-                      ? "Active postings by last stage update. Opening a job doesn’t mark it as applied."
+        {view === "Tracker" ? (
+          <Activity jobs={data?.jobs} />
+        ) : (
+          <div className="board">
+            <div className="boardList">
+              <div className="boardHeader">
+                <div>
+                  <h1>
+                    {view === "Jobs"
+                      ? terms.length
+                        ? "Matched jobs"
+                        : "Latest jobs"
+                      : view === "Saved"
+                        ? "Saved jobs"
+                        : "Applications"}
+                  </h1>
+                  <p>
+                    {view === "Jobs"
+                      ? terms.length
+                        ? "Ranked by your skills and role."
+                        : "Add skills to personalize your matches."
                       : "Active postings in your account."}
-                </p>
+                  </p>
+                </div>
+                <button className="btn blue" onClick={edit}>
+                  <Settings2 size={16} /> Find matches
+                </button>
               </div>
-              <button className="btn blue" onClick={edit}>
-                <Settings2 size={16} /> Find matches
-              </button>
-            </div>
-            <label className="dashSearch">
-              <Search size={17} />
-              <input
-                placeholder="Filter these jobs"
-                aria-label="Filter these jobs"
-                type="search"
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value);
-                  pick("");
-                }}
-              />
-            </label>
-            {error && <p className="error">{error}</p>}
-            {data && !ranked.length && (
-              <section className="empty">
-                <p>No jobs in this view yet.</p>
-                <a className="btn plain" href="/jobs">
-                  Browse jobs
-                </a>
-              </section>
-            )}
-            <div className="scrollJobs">
-              {ranked.slice(0, limit).map(({ job: j, stage }) => (
-                <button
-                  key={j.id}
-                  className={"dashJob " + (j.id === current?.id ? "chosen" : "")}
-                  aria-pressed={j.id === current?.id}
-                  onClick={() => {
-                    pick(j.id);
-                    if (window.innerWidth <= 900 || j.id === selected) {
-                      write(false);
-                      open("job");
-                    }
+              <label className="dashSearch">
+                <Search size={17} />
+                <input
+                  placeholder="Filter these jobs"
+                  aria-label="Filter these jobs"
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    pick("");
                   }}
-                >
-                  <Mark job={j} />
-                  <span>
-                    <strong>{j.title}</strong>
-                    <small>{[j.company, j.location, j.mode].filter(Boolean).join(" · ")}</small>
-                    <small>
-                      {view === "Tracker" && updated.has(j.id)
-                        ? "Updated " + since(updated.get(j.id)!, Date.now())
-                        : j.posted
+                />
+              </label>
+              {error && <p className="error">{error}</p>}
+              {data && !ranked.length && (
+                <section className="empty">
+                  <p>No jobs in this view yet.</p>
+                  <a className="btn plain" href="/jobs">
+                    Browse jobs
+                  </a>
+                </section>
+              )}
+              <div className="scrollJobs">
+                {ranked.slice(0, limit).map(({ job: j, stage }) => (
+                  <button
+                    key={j.id}
+                    className={"dashJob " + (j.id === current?.id ? "chosen" : "")}
+                    aria-pressed={j.id === current?.id}
+                    onClick={() => {
+                      pick(j.id);
+                      if (window.innerWidth <= 900 || j.id === selected) {
+                        write(false);
+                        open("job");
+                      }
+                    }}
+                  >
+                    <Mark job={j} />
+                    <span>
+                      <strong>{j.title}</strong>
+                      <small>{[j.company, j.location, j.mode].filter(Boolean).join(" · ")}</small>
+                      <small>
+                        {j.posted
                           ? "Posted " + since(j.posted, Date.now())
                           : "First seen " + since(j.first, Date.now())}{" "}
-                      {stage && <b>{stage}</b>}
-                    </small>
-                  </span>
-                  {!!terms.length && <em>{overlap(j, terms).percent}%</em>}
-                </button>
-              ))}
-              {ranked.length > limit && (
-                <button className="btn plain center" onClick={() => more(limit + 20)}>
-                  Show more
-                </button>
-              )}
-            </div>
-          </div>
-          <aside className="focus">
-            {job && match ? (
-              <>
-                <div className="sectionTop">
-                  <Mark job={job} />
-                  {terms.length > 0 && (
-                    <div
-                      className="meter"
-                      style={{
-                        background: "conic-gradient(#10b981 " + match.percent + "%,#e9edf1 0)",
-                      }}
-                    >
-                      <b>{match.percent}%</b>
-                    </div>
-                  )}
-                </div>
-                <h2>{job.title}</h2>
-                <p>{[job.company, job.location, job.mode].filter(Boolean).join(" · ")}</p>
-                <h3>{terms.length ? "Why you match" : "Skills mentioned"}</h3>
-                {(terms.length ? match.hits : match.skills).slice(0, 6).map((t) => (
-                  <div className="matched" key={t}>
-                    <Check size={15} />
-                    {t}
-                  </div>
+                        {stage && <b>{stage}</b>}
+                      </small>
+                    </span>
+                    {!!terms.length && <em>{overlap(j, terms).percent}%</em>}
+                  </button>
                 ))}
-                <p>
-                  {terms.length
-                    ? match.hits.length + " of " + terms.length + " profile keywords found."
-                    : "Add a role or resume to see your score."}
-                </p>
-                <label>
-                  Application stage
-                  <select
-                    value={stages.get(job.id) || ""}
-                    onChange={(e) => account.stage(job.id, e.target.value || "remove")}
-                  >
-                    <option value="">Not tracked</option>
-                    {["Saved", "Applied", "Interview", "Offer", "Passed"].map((stage) => (
-                      <option key={stage}>{stage}</option>
-                    ))}
-                  </select>
-                </label>
-                <button className="btn blue" onClick={() => details()}>
-                  View job <ArrowUpRight size={17} />
-                </button>
-                <a className="btn plain" href={"/studio?job=" + encodeURIComponent(job.id)}>
-                  <FileText size={16} /> Rework resume
-                </a>
-                <button className="btn plain" onClick={() => details(true)}>
-                  <Mail size={16} /> Write email
-                </button>
-              </>
-            ) : (
-              <p>Select a job to see its details.</p>
-            )}
-          </aside>
-        </div>
+                {ranked.length > limit && (
+                  <button className="btn plain center" onClick={() => more(limit + 20)}>
+                    Show more
+                  </button>
+                )}
+              </div>
+            </div>
+            <aside className="focus">
+              {job && match ? (
+                <>
+                  <div className="sectionTop">
+                    <Mark job={job} />
+                    {terms.length > 0 && (
+                      <div
+                        className="meter"
+                        style={{
+                          background: "conic-gradient(#10b981 " + match.percent + "%,#e9edf1 0)",
+                        }}
+                      >
+                        <b>{match.percent}%</b>
+                      </div>
+                    )}
+                  </div>
+                  <h2>{job.title}</h2>
+                  <Warning job={job} />
+                  <a className="textLink" href={"/companies/" + encodeURIComponent(job.company)}>
+                    Company profile ↗
+                  </a>
+                  <p>{[job.company, job.location, job.mode].filter(Boolean).join(" · ")}</p>
+                  <h3>{terms.length ? "Why you match" : "Skills mentioned"}</h3>
+                  {(terms.length ? match.hits : match.skills).slice(0, 6).map((t) => (
+                    <div className="matched" key={t}>
+                      <Check size={15} />
+                      {t}
+                    </div>
+                  ))}
+                  <p>
+                    {terms.length
+                      ? match.hits.length + " of " + terms.length + " profile keywords found."
+                      : "Add a role or resume to see your score."}
+                  </p>
+                  <label>
+                    Application stage
+                    <select
+                      value={stages.get(job.id) || ""}
+                      onChange={(e) => account.stage(job.id, e.target.value || "remove")}
+                    >
+                      <option value="">Not tracked</option>
+                      {["Saved", "Applied", "Interview", "Offer", "Passed"].map((stage) => (
+                        <option key={stage}>{stage}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="btn blue" onClick={() => details()}>
+                    View job <ArrowUpRight size={17} />
+                  </button>
+                  <a className="btn plain" href={"/studio?job=" + encodeURIComponent(job.id)}>
+                    <FileText size={16} /> Rework resume
+                  </a>
+                  <button className="btn plain" onClick={() => details(true)}>
+                    <Mail size={16} /> Write email
+                  </button>
+                </>
+              ) : (
+                <p>Select a job to see its details.</p>
+              )}
+            </aside>
+          </div>
+        )}
       </div>
+      {dialog === "ai" && (
+        <Modal title="AI matches" close={() => open("")}>
+          <Recommendations jobs={data?.jobs || []} initial={account.headline || terms.join(", ")} />
+        </Modal>
+      )}
+      {dialog === "searches" && (
+        <Modal title="Saved searches" close={() => open("")}>
+          <Searches />
+        </Modal>
+      )}
       {dialog === "chat" && (
         <Modal title="Job chat" close={() => open("")}>
           <JobChat

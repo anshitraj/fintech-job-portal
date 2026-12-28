@@ -35,7 +35,7 @@ test("connection note skips the pitch, question and links and stays under 200 ch
 test("block missing evidence, generic hooks, empty subjects, filler and overlong drafts", () => {
   const draft = compose("Cold email", "Demo", info);
   for (const changes of [
-    { hook: "" },
+    { hook: "I love your company." },
     { proof: "I built a reporting tool.", link: "" },
     { question: "Let’s chat." },
     { link: "javascript:alert(1)" },

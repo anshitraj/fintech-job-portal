@@ -1,4 +1,7 @@
 "use client";
+import { useAccount } from "./Account";
+import { duplicate, Warning } from "./Activity";
+import { Versions } from "./SearchLibrary";
 import { useState, useEffect, useRef } from "react";
 import { ArrowLeft, ArrowUpRight, Download, Upload, Wand2, Undo2 } from "lucide-react";
 import { AddEntry, PostingPicker, type Entry } from "./ResumeGuide";
@@ -21,7 +24,15 @@ import {
   labels,
   limits,
 } from "../lib/resume";
-import { Review, Changes, PdfPreview, Paste, FitReview, type Proof, type Overflow } from "./ResumeTools";
+import {
+  Review,
+  Changes,
+  PdfPreview,
+  Paste,
+  FitReview,
+  type Proof,
+  type Overflow,
+} from "./ResumeTools";
 type Target = { title: string; company: string; skills: string; url: string; id: string };
 const hints: Resume = {
   name: "Full name",
@@ -77,6 +88,7 @@ export function Studio({
   until?: number | null;
   billing: boolean;
 }) {
+  const account = useAccount();
   const [cv, set] = useState<Resume>(tier ? { ...empty, name, email } : example);
   const [busy, run] = useState(false);
   const [status, notice] = useState("");
@@ -197,7 +209,9 @@ export function Studio({
       if (action === "tailor" || action === "tailor-ai") {
         const data = await response.json();
         if (data.unchanged)
-          return notice("Your current skills and bullet order already fit this role. No rework used.");
+          return notice(
+            "Your current skills and bullet order already fit this role. No rework used.",
+          );
         update(data.remaining);
         propose(data);
         return;
@@ -279,11 +293,13 @@ export function Studio({
           <div className="workPanel">
             {!tier ? (
               <>
+                <Versions cv={cv} restore={replace} title="" canSave={false} />
                 <h2>{mode ? "Auto-apply" : "Build your resume"}</h2>
                 <p>
-                  Basic includes a resume builder, PDF exports, two tailored reworks a day (five a week)
-                  and assisted form filling in Chrome. Import PDF or Word, then build a one-page resume
-                  or allow two pages for longer careers. You review and submit each application.
+                  Basic includes a resume builder, PDF exports, two tailored reworks a day (five a
+                  week) and assisted form filling in Chrome. Import PDF or Word, then build a
+                  one-page resume or allow two pages for longer careers. You review and submit each
+                  application.
                 </p>
                 <p>
                   Only these tools require a paid plan. Your matches, saved jobs, emails and direct
@@ -306,12 +322,18 @@ export function Studio({
                     Auto-apply
                   </button>
                 </div>
+                <Versions
+                  cv={cv}
+                  restore={replace}
+                  title={job ? job.title + " · " + job.company : "My resume"}
+                />
                 {mode ? (
                   <>
-                    <h2>Fill an application</h2>
+                    <h2>Review and apply</h2>
+                    {job && <Warning job={job} />}
                     <p>
                       The Chrome extension can fill blank contact fields and attach your PDF on the
-                      selected posting. Review all fields and submit on the employer’s site.
+                      selected posting. You approve each submission.
                     </p>
                     {!job ? (
                       <a className="btn blue" href="/jobs">
@@ -325,15 +347,28 @@ export function Studio({
                             <a className="textLink" href="/api/extension">
                               Download extension ZIP
                             </a>{" "}
-                            and extract it. Open chrome://extensions in desktop Chrome. Enable developer
-                            mode, choose Load unpacked and select the extracted folder. Pin Fintech Jobs.
+                            and extract it. Open chrome://extensions in desktop Chrome. Enable
+                            developer mode, choose Load unpacked and select the extracted folder.
+                            Pin Fintech Jobs.
                           </p>
                         </details>
                         <p>
                           1. Check your details on the Resume tab. Prepare the PDF, then click the
                           extension here to load this job for ten minutes.
                         </p>
-                        <button className="btn blue" onClick={() => generate("auto")} disabled={busy}>
+                        <button
+                          className="btn blue"
+                          onClick={() => {
+                            if (
+                              !duplicate(account.saved, job) ||
+                              confirm(
+                                "You’ve tracked an application for this job or a similar posting. Prepare another application anyway?",
+                              )
+                            )
+                              generate("auto");
+                          }}
+                          disabled={busy || !account.ready}
+                        >
                           <Wand2 size={16} />
                           Prepare auto-apply
                         </button>
@@ -347,8 +382,10 @@ export function Studio({
                           </>
                         )}
                         <p>
-                          2. Open the posting and click the extension there to confirm filling.
-                          Redirects, embedded forms and custom questions may require manual entry.
+                          2. Open the posting and click the extension there to confirm filling. 3.
+                          Review every field and attachment, then reopen the extension. Choose
+                          Submit application on supported forms or finish on the employer site.
+                          Check the employer’s confirmation before marking as applied.
                         </p>
                         <a className="btn plain" href={job.url} target="_blank" rel="noreferrer">
                           Open job posting <ArrowUpRight size={16} />
@@ -414,8 +451,8 @@ export function Studio({
                       </button>
                     </div>
                     <p className="docNote">
-                      Files are read on this device. Your text goes to the server only for tailoring, PDF
-                      preview, export or auto-apply.
+                      Files are read on this device. Your text goes to the server only for
+                      tailoring, PDF preview, export or auto-apply.
                     </p>
                     <PostingPicker
                       primary={job}
@@ -496,7 +533,11 @@ export function Studio({
                           Save as master
                         </button>
                         {master && (
-                          <button className="textLink" disabled={busy} onClick={() => replace(master)}>
+                          <button
+                            className="textLink"
+                            disabled={busy}
+                            onClick={() => replace(master)}
+                          >
                             Restore master
                           </button>
                         )}
@@ -685,16 +726,16 @@ export function Studio({
           <h2>Tailor with Gemini</h2>
           <p>
             Compare your experience with the {job.title} posting at {job.company}
-            {targets.map((t) => " and " + t.title + " at " + t.company).join("")}. Review the supporting
-            evidence, gaps and proposed edits before keeping any changes.
+            {targets.map((t) => " and " + t.title + " at " + t.company).join("")}. Review the
+            supporting evidence, gaps and proposed edits before keeping any changes.
           </p>
           <p>
             Google Vertex AI will receive the selected job descriptions and your resume sections. We
             exclude the contact fields. Remove sensitive details from the remaining text first.
           </p>
           <p>
-            Either option uses one rework if it suggests edits, even if you decline them. Basic tailoring
-            runs without sharing text with Google.
+            Either option uses one rework if it suggests edits, even if you decline them. Basic
+            tailoring runs without sharing text with Google.
           </p>
           <div className="toolLinks">
             <button

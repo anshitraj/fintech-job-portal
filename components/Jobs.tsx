@@ -16,6 +16,7 @@ import { convert, date, since, type PayRates, type Job } from "../lib/types";
 import { Modal } from "./Modal";
 import { useAccount } from "./Account";
 import { Trust, Reasons } from "./Trust";
+import { Warning } from "./Activity";
 import { Draft } from "./Draft";
 
 export function useSaved() {
@@ -24,12 +25,6 @@ export function useSaved() {
   function toggle(id: string) {
     if (!gate("save this job", id, "save")) return;
     const current = records.find((r) => r.job === id);
-    if (
-      current &&
-      current.stage !== "Saved" &&
-      !window.confirm("Remove this job and its application status from your tracker?")
-    )
-      return;
     stage(id, current ? "remove" : "Saved");
   }
   return { saved, toggle, gate };
@@ -125,7 +120,9 @@ export function Rows({ jobs, state, code, fx, open, now }: ListProps) {
                 className="age"
                 title={job.posted ? "Posted " + date(job.posted) : "Publication date unavailable"}
               >
-                {job.posted ? "Posted " + since(job.posted, now) : "First seen " + since(job.first, now)}
+                {job.posted
+                  ? "Posted " + since(job.posted, now)
+                  : "First seen " + since(job.first, now)}
               </span>
             </button>
             <Save state={state} id={job.id} />
@@ -203,9 +200,13 @@ export function Detail({
         <>
           <div className="companyLabel">
             <Mark job={job} />
-            {job.company} · {job.sector}
+            <a className="textLink" href={"/companies/" + encodeURIComponent(job.company)}>
+              {job.company} ↗
+            </a>{" "}
+            · {job.sector}
           </div>
           <h2>{job.title}</h2>
+          <Warning job={job} />
           {discovery(job.id).length > 0 && (
             <p className="sharedOn">
               Shared on {discovery(job.id).join(" and ")} · Listed on the employer’s hiring board
@@ -224,8 +225,8 @@ export function Detail({
           )}
           {original && (
             <small>
-              Published range across applicable pay bands. Check the employer’s location and eligibility
-              terms.
+              Published range across applicable pay bands. Check the employer’s location and
+              eligibility terms.
             </small>
           )}
           <div className="detailActions">

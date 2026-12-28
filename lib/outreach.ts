@@ -26,11 +26,11 @@ export function countLabel(channel: Channel, body: string) {
     ? Array.from(body).length + " / 199 characters"
     : countWords(body) +
         " words" +
-        (isDM(channel) ? " · Aim for 25–60" : channel === "Cold email" ? " · Aim for 50–125" : "");
+        (isDM(channel) ? " · Aim for 15–35" : channel === "Cold email" ? " · Aim for 25–55" : "");
 }
 
 const generic =
-  /\b(?:i hope (?:this (?:email|message|note) finds you well|you(?:'re| are) (?:doing )?well)|i came across|i(?:'ve| have) been following|i(?:'m| am) reaching out|i wanted to reach out|passionate|results[- ]driven|dynamic|detail[- ]oriented|self[- ]starter|go[- ]getter|leverag(?:e[ds]?|ing)|synerg(?:y|ies)|spearhead(?:ed|ing)?|drive impact|value[- ]add|cutting[- ]edge|innovative(?: solutions)?|i believe i(?:'d| would) be a great fit|i(?:'d| would) be a great asset|pick your brain|mission resonates with me|aligns with my values|in today's (?:fast[- ]paced world|landscape)|i am confident that my skills|looking forward to hearing from you|please find attached my resume|let me know your thoughts|love what you(?:'re| are) building|love your content)\b|—|it(?:'s| is) not [^.!?]+[,;] it(?:'s| is) /i;
+  /\b(?:i saw|saw (?:your|the)|caught my eye|what made me write|this excites me|excited (?:about|to)|thrilled|stood out to me|i hope (?:this (?:email|message|note) finds you well|you(?:'re| are) (?:doing )?well)|i came across|i(?:'ve| have) been following|i(?:'m| am) reaching out|i wanted to reach out|passionate|results[- ]driven|dynamic|detail[- ]oriented|self[- ]starter|go[- ]getter|leverag(?:e[ds]?|ing)|synerg(?:y|ies)|spearhead(?:ed|ing)?|drive impact|value[- ]add|cutting[- ]edge|innovative(?: solutions)?|i believe i(?:'d| would) be a great fit|i(?:'d| would) be a great asset|pick your brain|mission resonates with me|aligns with my values|in today's (?:fast[- ]paced world|landscape)|i am confident that my skills|looking forward to hearing from you|please find attached my resume|let me know your thoughts|love what you(?:'re| are) building|love your content)\b|—|it(?:'s| is) not [^.!?]+[,;] it(?:'s| is) /i;
 const banned = (text: string) => text.replaceAll("’", "'").match(generic)?.[0];
 const links = /https?:\/\/[^\s]+/gi;
 export function validUrl(value: string) {
@@ -74,10 +74,8 @@ export function compose(channel: Channel, company: string, input: Inputs) {
   if (isNote(channel)) return [hello, hook, shared].filter(Boolean).join(" ");
   const ask = input.question.trim();
   const link = input.link.trim();
-  const signature = [first, link].filter(Boolean).join("\n");
-  const interest = channel === "Cold email" && role ? "I’m interested in the " + role + " role." : "";
-  const opening = [hello, [hook, shared].filter(Boolean).join(" ")].filter(Boolean).join("\n");
-  return [opening, [interest, proof].filter(Boolean).join(" "), ask, signature]
+  const signature = [isDM(channel) ? "" : first, link].filter(Boolean).join("\n");
+  return [hello, proof, [hook, shared].filter(Boolean).join(" "), ask, signature]
     .filter(Boolean)
     .join(isDM(channel) ? "\n" : "\n\n");
 }
@@ -86,7 +84,7 @@ export function checkInputs(channel: Channel, v: Inputs) {
   const issues: string[] = [];
   const hook = v.hook.trim();
   if (
-    countWords(hook) < 5 ||
+    (isNote(channel) && countWords(hook) < 5) ||
     /^(?:i love|i like|i admire|big fan of) (?:your|the) (?:product|company|work|team|platform)[.!]?$/i.test(
       hook,
     )
@@ -97,7 +95,8 @@ export function checkInputs(channel: Channel, v: Inputs) {
   if (!isNote(channel)) {
     if (!v.proof.trim() || (!/\d/.test(v.proof) && !validUrl(v.link.trim())))
       issues.push("Include a result with a number or a link to your work.");
-    if (v.link.trim() && !validUrl(v.link.trim())) issues.push("Use a full http or https proof link.");
+    if (v.link.trim() && !validUrl(v.link.trim()))
+      issues.push("Use a full http or https proof link.");
     if (!v.question.trim().endsWith("?") || countWords(v.question) < 2)
       issues.push("Finish with a single, easy question.");
   }
@@ -111,13 +110,13 @@ export function checkDraft(channel: Channel, subject: string, body: string) {
   if (
     channel === "Cold email" &&
     (countWords(subject) < 3 ||
-      countWords(subject) > 8 ||
+      countWords(subject) > 14 ||
       subject === subject.toUpperCase() ||
       /^(?:quick question|opportunity|job inquiry|following up|seeking advice)\b|[!?\r\n]/i.test(
         subject.trim(),
       ))
   )
-    issues.push("Use a 3–8 word subject naming a skill or role and a specific detail.");
+    issues.push("Name the role and company in 3–14 words.");
   const plain = body.replace(links, "");
   const problem = banned((channel === "Cold email" ? subject + "\n" : "") + plain);
   if (problem) issues.push("Replace “" + problem.trim() + "” with your own words.");
@@ -139,20 +138,20 @@ export function checkDraft(channel: Channel, subject: string, body: string) {
     if (!urls.length && !/\d/.test(plain))
       issues.push("Add a measurable result or a public proof link.");
     if (questions !== 1) issues.push("Ask exactly one question.");
-    if (channel === "Cold email" && (count < 50 || count > 125))
-      issues.push(
-        count > 150
-          ? "This exceeds the 150-word ceiling. Cut it to 125 words or fewer."
-          : "Keep the email between 50 and 125 words.",
-      );
-    if (isDM(channel) && (count < 25 || count > 60))
-      issues.push("Keep the message between 25 and 60 words.");
+    if (channel === "Cold email" && count > 85) issues.push("Keep the email to 85 words or fewer.");
+    if (isDM(channel) && count > 60) issues.push("Keep the message to 60 words or fewer.");
   }
   return issues;
 }
 
 export function gmailDraft(to: string, subject: string, body: string) {
-  const params = new URLSearchParams({ view: "cm", fs: "1", to: to.trim(), su: subject.trim(), body });
+  const params = new URLSearchParams({
+    view: "cm",
+    fs: "1",
+    to: to.trim(),
+    su: subject.trim(),
+    body,
+  });
   return "https://mail.google.com/mail/?" + params;
 }
 export type Thread = { sent: number[]; lastFact: string; closed: boolean };
@@ -169,7 +168,7 @@ export function followUp(thread: Thread, fact: string, now = Date.now()) {
     now < due || needsFact || invalid
       ? ""
       : update
-        ? sentence(update) + " Would it be useful to share more detail?"
-        : "Is this still something your team is working on?";
+        ? sentence(update) + " Want the details?"
+        : "Are you still interviewing for this role?";
   return { due, until: due + 3 * 86400000, body, needsFact, invalid: Boolean(invalid) };
 }

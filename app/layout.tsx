@@ -10,6 +10,7 @@ import "./jobs.css";
 import "./account.css";
 import "./onboarding.css";
 import "./studio.css";
+import "./library.css";
 import { Footer } from "../components/footer/Footer";
 import { Header } from "../components/Header";
 

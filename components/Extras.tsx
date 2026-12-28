@@ -31,8 +31,8 @@ export function Alerts() {
     <>
       <h2>Email alerts</h2>
       <p>
-        Receive a morning digest at 8 am IST when new roles match your saved profile. Portfolio views are
-        grouped into hourly updates.
+        Receive a morning digest at 8 am IST when new roles match your selected searches or profile.
+        Portfolio views are grouped into hourly updates.
       </p>
       {msg && <p role="status">{msg}</p>}
       {state === "active" && <strong>Alerts are on</strong>}
@@ -40,7 +40,11 @@ export function Alerts() {
         <>
           <label>
             Confirmation code
-            <input autoComplete="one-time-code" value={code} onChange={(e) => type(e.target.value)} />
+            <input
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => type(e.target.value)}
+            />
           </label>
           <button className="btn blue" disabled={busy} onClick={() => request("verify")}>
             Confirm email
@@ -84,7 +88,8 @@ export function JobChat({
       .match(/\bin ([a-z ]+?)(?:\s+(?:with|at|from|for|posted|this|that)\b|[^a-z ]|$)/)?.[1]
       ?.trim();
     const company = jobs.find(
-      (j) => j.company.length > 2 && (" " + text + " ").includes(" " + j.company.toLowerCase() + " "),
+      (j) =>
+        j.company.length > 2 && (" " + text + " ").includes(" " + j.company.toLowerCase() + " "),
     )?.company;
     const words = keywords(text);
     const search = words.length ? words : /my (?:profile|skills|matches)/.test(text) ? terms : [];
@@ -109,7 +114,14 @@ export function JobChat({
           .filter((r) => !search.length || r.s > 0)
           .sort((a, b) => b.s - a.s)
       : [];
-    const filters = [...search, mode, location, company, week && "past week", paid && "salary listed"]
+    const filters = [
+      ...search,
+      mode,
+      location,
+      company,
+      week && "past week",
+      paid && "salary listed",
+    ]
       .filter(Boolean)
       .join(" · ");
     set(
@@ -130,8 +142,8 @@ export function JobChat({
     <>
       <h2>Job chat</h2>
       <p>
-        Search the current index by keyword. Try “Remote backend engineer in India” or “My matches this
-        week”.
+        Search the current index by keyword. Try “Remote backend engineer in India” or “My matches
+        this week”.
       </p>
       <form
         onSubmit={(e) => {
