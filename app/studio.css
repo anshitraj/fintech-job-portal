@@ -650,3 +650,87 @@
 .modal .metricQuestions strong {
   font-size: 14px;
 }
+
+.skillReview {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modal .skillReview :is(h2, p) {
+  margin: 0;
+}
+.modal .skillReview label {
+  display: grid;
+  margin: 0;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.modal .skillReview :is(input, select, textarea) {
+  font:
+    400 15px/1.5 "DM Sans Variable",
+    sans-serif;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd4e4;
+  background: white;
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #172643;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+.skillReview > * {
+  min-width: 0;
+}
+.skillReview summary,
+.skillReview .textLink {
+  color: #1744a7;
+  font-size: 14px;
+}
+.skillReview .skillScore {
+  font-size: 14px;
+  color: #1744a7;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-right: 38px;
+}
+.skillScore b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.skillEdits {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #f2f6ff;
+  border-radius: 6px;
+  font-size: 14px;
+  max-height: 24dvh;
+  overflow: auto;
+}
+.skillEdits .textLink {
+  justify-self: start;
+}
+.modal .skillReview .toolLinks {
+  margin: 0;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.modal .skillReview [role="alert"] {
+  color: #9d2534;
+}
+.skillNext {
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+  display: grid;
+  gap: 12px;
+}
+.modal .skillNext p,
+.modal .skillEdits p,
+.modal .skillReview details p {
+  font-size: 14px;
+}

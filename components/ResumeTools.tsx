@@ -96,8 +96,8 @@ export function Changes({
       <Review before={before} cv={next} job={job} />
       {before !== cv && (
         <p>
-          The comparison includes your saved metric edits. Deselecting suggestions keeps those
-          edits.
+          The comparison includes your saved skill and metric edits. Deselecting suggestions keeps
+          those edits.
         </p>
       )}
       {evidence && (

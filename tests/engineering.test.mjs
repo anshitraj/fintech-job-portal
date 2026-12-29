@@ -1,3 +1,4 @@
+import { rework } from "../lib/rework.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -119,4 +120,51 @@ test("measurements and evidence prompts distinguish quantities from version numb
   assert.ok(readiness(cv, "").score < readiness(person, "").score);
   assert.equal(readiness(person, "").coverage, null);
   assert.equal(readiness(person, "sql golang Python Kafka").coverage, 50);
+});
+
+test("tailoring keeps one sentence per bullet for basic and AI-reviewed drafts", () => {
+  const cv = {
+    ...person,
+    experience:
+      "Payments analyst\n• Built a Tableau dashboard. Late payouts fell from 1.8% to 0.6% in six months.",
+    projects: "Ledger\n- Tested Node.js for U.S. Bank. Published 12 examples.",
+    achievements: "• Mentored 5 students. Ran a workshop.",
+  };
+
+  for (const clean of [true, false]) {
+    const result = rework(cv, { title: "Analyst", sector: "Payments", skills: "Tableau" }, clean);
+    assert.equal(
+      result.experience,
+      "Payments analyst\n• Built a Tableau dashboard.\n• Late payouts fell from 1.8% to 0.6% in six months.",
+    );
+    assert.equal(
+      result.projects,
+      "Ledger\n- Tested Node.js for U.S. Bank.\n- Published 12 examples.",
+    );
+    assert.equal(result.achievements, "• Mentored 5 students.\n• Ran a workshop.");
+    assert.ok(checkLines(result).every((n) => !multipleSentences(n.text)));
+  }
+});
+
+test("spacing changes keep both PDF margins aligned on A4", async () => {
+  for (const cv of [
+    person,
+    { ...person, experience: Array(4).fill(person.experience).join("\n") },
+  ]) {
+    const fit = typesetter("experience", "technical").fit(cv);
+    assert.equal(fit.pages, 1);
+    const task = getDocument({ data: new Uint8Array(fit.render()) });
+    try {
+      const page = await (await task.promise).getPage(1);
+      const items = (await page.getTextContent()).items.filter((x) => x.str?.trim());
+      const left = Math.min(...items.map((x) => x.transform[4]));
+      const right = page.view[2] - Math.max(...items.map((x) => x.transform[4] + x.width));
+      assert.ok(
+        Math.abs(left - 36) < 1 && Math.abs(right - 36) < 1,
+        JSON.stringify({ left, right }),
+      );
+    } finally {
+      await task.destroy();
+    }
+  }
 });

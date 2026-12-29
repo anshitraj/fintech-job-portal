@@ -4,8 +4,14 @@ import { profileType, separateContacts } from "./resume-design.ts";
 import { quantified, banned, outcome } from "./resume-playbook.ts";
 import { keywords } from "./match.ts";
 
+export function bulletSentences(text: string) {
+  // Preserve decimal metrics, technical names and abbreviations like "U.S. banks".
+  return text.split(
+    /(?<!\b(?:[A-Z]\.){2,})(?<!\b(?:e\.g|i\.e|Dr|Mr|Mrs|Ms|Inc|Ltd|vs|Prof|St)\.)(?<=[.!?])\s+(?=[\p{Lu}\d])/u,
+  );
+}
 export function multipleSentences(text: string) {
-  return /[.!?]\s+[\p{Lu}\d]/u.test(text.replace(/\b(?:e\.g|i\.e|U\.S|Dr|Inc|Ltd|vs)\./gi, ""));
+  return bulletSentences(text).length > 1;
 }
 export function samePoint(a: string, b: string) {
   const words = (s: string) => s.toLowerCase().match(/[\p{L}\d+#%]+/gu) ?? [];
@@ -18,8 +24,12 @@ export function samePoint(a: string, b: string) {
   return new Set(x.filter((w) => set.has(w))).size / Math.max(new Set(x).size, set.size) >= 0.82;
 }
 export function question(line: string) {
-  if (/\b(?:find|locate|diagnos\w*|trac\w*|investigat\w*|debug\w*|detect\w*|identify|pinpoint)\b/i.test(line) &&
-      /mismatch|failure|failed|incident|error|bug|issue|discrepanc|outage/i.test(line))
+  if (
+    /\b(?:find|locate|diagnos\w*|trac\w*|investigat\w*|debug\w*|detect\w*|identify|pinpoint)\b/i.test(
+      line,
+    ) &&
+    /mismatch|failure|failed|incident|error|bug|issue|discrepanc|outage/i.test(line)
+  )
     return "How long did it take to find the problem before and after your change?";
   if (/\b(?:mentor\w*|train(?:ed|ing)|workshops?|onboard\w*)\b/i.test(line))
     return "How many people took part, and what could they do afterward?";
@@ -68,8 +78,8 @@ export function checkLines(cv: Resume) {
         );
       if (multipleSentences(text))
         notes.push("Keep one result per sentence. Split independent claims into separate bullets.");
-      if (text.split(/\s+/).length > 28)
-        notes.push("Try cutting context so the result fits in one or two lines.");
+      if (text.length > 95)
+        notes.push("This may wrap in the PDF. Keep the result and trim background details first.");
       const filler = text.match(banned)?.[0];
       if (filler) notes.push("Replace “" + filler + "” with what you actually did.");
       if (!measured) notes.push(question(text));

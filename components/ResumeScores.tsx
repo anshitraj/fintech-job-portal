@@ -129,19 +129,26 @@ export function Review({ cv, job, before }: { cv: Resume; job?: Target; before?:
 
 export function MetricReview({
   cv,
+  hasExamples,
+  includeSummary,
   job,
   close,
   proceed,
 }: {
   cv: Resume;
+  hasExamples: boolean;
+  includeSummary: boolean;
   job: Target;
   close: () => void;
   proceed: (next: Resume) => void;
 }) {
   const prompts = useMemo(() => metricPrompts(cv), [cv]);
   const gaps = useMemo(
-    () => scores(cv, job).match.items.filter((item) => !item.match && item.tier === "Required"),
-    [cv, job],
+    () =>
+      scores(includeSummary ? cv : { ...cv, summary: "" }, job).match.items.filter(
+        (item) => !item.match && item.tier === "Required",
+      ),
+    [cv, job, includeSummary],
   );
   const [answers, edit] = useState<Record<string, string>>({});
   const [error, report] = useState("");
@@ -194,10 +201,10 @@ export function MetricReview({
             }
           }}
         >
-          {changed ? "Save and continue" : "Continue without metrics"}
+          {changed || hasExamples ? "Save and continue" : "Continue without metrics"}
         </button>
         <button className="btn plain" onClick={close}>
-          Back to editor
+          {hasExamples ? "Cancel edits" : "Back to editor"}
         </button>
       </div>
     </Modal>

@@ -1,6 +1,7 @@
 import { bullet, type Resume } from "./resume.ts";
 import { keywords } from "./match.ts";
 import { priorityFor } from "./resume-match.ts";
+import { bulletSentences } from "./resume-check.ts";
 import type { Job } from "./types";
 type Target = Pick<Job, "title" | "skills" | "sector"> & {
   description?: string;
@@ -51,7 +52,11 @@ function editBullet(line: string) {
     .replace(/^(?:I was )?responsible for (\w+)\b/i, (original, word: string) =>
       Object.hasOwn(verbs, word.toLowerCase()) ? verbs[word.toLowerCase()] : original,
     )
-    .replace(/\bin order to\b/gi, "to");
+    .replace(/\bin order to\b/gi, "to")
+    .replace(/\bby using\b/g, "using")
+    .replace(/\bover the course of\b/g, "over")
+    .replace(/\bon a daily basis\b/g, "daily")
+    .replace(/\bon a weekly basis\b/g, "weekly");
   return line.slice(0, line.length - text.length) + clean;
 }
 
@@ -80,7 +85,16 @@ export function rework(cv: Resume, job: Target, clean = true) {
         lines[line] = sorted[i];
       });
     }
-    return lines.join("\n");
+    // Split only after ranking so supporting outcomes stay next to their action.
+    // Apply to unchanged source bullets as well as accepted AI edits.
+    return lines
+      .flatMap((line) => {
+        const marker = line.trimStart().match(bullet)?.[0];
+        if (!marker) return [line];
+        const prefix = line.slice(0, line.length - line.trimStart().length) + marker;
+        return bulletSentences(line.slice(prefix.length)).map((sentence) => prefix + sentence);
+      })
+      .join("\n");
   }
   // Keep category headings and context in grouped skill lists intact.
   const skills = /[:\n]/.test(cv.skills)
@@ -114,6 +128,7 @@ export function rework(cv: Resume, job: Target, clean = true) {
     skills,
     experience: reorder(cv.experience),
     projects: reorder(cv.projects),
+    achievements: reorder(cv.achievements ?? ""),
   };
 }
 

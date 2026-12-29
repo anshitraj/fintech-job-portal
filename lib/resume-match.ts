@@ -212,7 +212,7 @@ export function jobMatch(cv: Resume, job: Posting) {
       const text = line
         .replace(/(?:https?:\/\/|(?:www\.)?(?:github|linkedin)\.com\/)\S+/gi, "")
         .replace(
-          /\b(?:no experience (?:using|with|in)|unfamiliar with|never used|never worked with|still learning|want to learn)\b[^.;]*/gi,
+          /\b(?:no (?:prior )?experience (?:using|with|in)|unfamiliar with|(?:never|not|haven['’]t|hasn['’]t|didn['’]t) (?:yet )?(?:use[ds]?|work(?:ed)? with|tried|learned|built with)|still learning|want to learn)\b[^.;]*/gi,
           "",
         );
       const names = fallback ? keywords(text, 180) : hits(text).map((x) => x.name);
