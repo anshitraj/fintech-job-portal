@@ -1,4 +1,5 @@
 "use client";
+import { AgentPrompt } from "./AgentPrompt";
 import { useEffect, useMemo, useState } from "react";
 import { discovery } from "../lib/discovery.mjs";
 import { useRouter } from "next/navigation";
@@ -153,6 +154,7 @@ function overview(description: string) {
 
 export function Detail({
   startDraft = false,
+  startPrompt = false,
   id,
   close,
   state,
@@ -160,6 +162,7 @@ export function Detail({
   fx,
 }: {
   startDraft?: boolean;
+  startPrompt?: boolean;
   id: string;
   close: () => void;
   state: Saved;
@@ -290,6 +293,9 @@ export function Detail({
               : job.title + " at " + job.company + ". See the employer page for requirements."}
           </p>
           <Reasons job={job} />
+          <div className="toolLinks">
+            <AgentPrompt start={startPrompt} job={job} label="Personal agent prompt" />
+          </div>
           <div className="toolLinks">
             <button
               className="btn plain"

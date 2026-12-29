@@ -2,6 +2,7 @@
 
 import { markPath } from "../lib/brand";
 import { ArrowUpRight, Menu, X } from "lucide-react";
+import { plans } from "../lib/plans";
 import { useAccount } from "./Account";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -15,7 +16,7 @@ export function Header() {
       {home && (
         <a className="promo" href="#lifetime">
           <b>Launch offer</b>
-          <span>Basic for ₹199 · Lifetime</span>
+          <span>Lifetime access for ₹{plans.lifetime.inr}</span>
           <strong>
             View offer <ArrowUpRight size={14} />
           </strong>
@@ -40,7 +41,7 @@ export function Header() {
           <a href="/#how">How it works</a>
           <a href="/#demo">Live demo</a>
           <a href="/results">Results</a>
-          <a href="/#pricing">Pricing</a>
+          <a href="/pricing">Pricing</a>
           <a href="/#faq">FAQ</a>
         </nav>
         <div className="tools">

@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/",
     "/jobs",
     "/results",
+    "/pricing",
     ...[...companies].map(companyPath),
     ...jobs.map((j) => jobPath(j.id)),
   ];

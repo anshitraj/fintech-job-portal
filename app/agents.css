@@ -1,0 +1,243 @@
+.priceHeading {
+  text-align: center;
+  max-width: 880px;
+  margin: 0 auto;
+}
+.priceHeading p {
+  font-size: 17px;
+  max-width: 600px;
+  margin: 16px auto 24px;
+  line-height: 1.55;
+}
+.priceHeading .switch {
+  width: max-content;
+  margin: auto;
+}
+.priceHeading em,
+.promptExample em {
+  font:
+    italic 1.08em/1 "Instrument Serif",
+    serif;
+  color: #2356de;
+  letter-spacing: -0.035em;
+}
+.priceSection.pricePage {
+  padding-top: clamp(36px, 4vw, 64px);
+  border-top: none;
+}
+.pricePage .priceHeading em {
+  display: block;
+}
+.priceSection .tiers article {
+  border-radius: 11px;
+}
+.priceSection .tiers li {
+  align-items: flex-start;
+  line-height: 1.45;
+}
+.priceSection .tiers li svg {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.priceSection .amount span {
+  font-size: 18px;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  color: #53627c;
+}
+.priceSection .tiers article:nth-child(2) {
+  border-color: #86aafd;
+  box-shadow: 0 5px 24px #1438bb0d;
+}
+.priceSection .tiers article:last-child .btn {
+  background: #fff;
+  color: #141a24;
+}
+.promptExample {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7%;
+  align-items: center;
+  padding: 50px;
+  background: #f4f7fd;
+  margin: 65px 0;
+  border: 1px solid #d9e1ef;
+  border-radius: 10px;
+}
+.promptExample p,
+.priceFaq p {
+  margin: 15px 0 20px;
+  line-height: 1.6;
+}
+.promptExample .promptLink {
+  color: #154ac7;
+}
+.promptSample {
+  background: white;
+  border: 1px solid #d9e1ef;
+  padding: 28px;
+  border-radius: 10px;
+}
+.promptSample small {
+  color: #53627c;
+}
+.priceFaq {
+  max-width: 780px;
+  margin: auto;
+}
+.priceFaq h2 {
+  margin-bottom: 24px;
+}
+.priceFaq details {
+  padding: 20px 0;
+  border-top: 1px solid var(--edge);
+}
+.priceFaq summary {
+  font-weight: 560;
+  cursor: pointer;
+}
+@media (max-width: 850px) {
+  .promptExample {
+    grid-template-columns: 1fr;
+    gap: 25px;
+    padding: 22px;
+  }
+  .priceSection .tiers {
+    grid-template-columns: 1fr;
+  }
+  .priceSection .tiers ul {
+    margin: 12px 0 20px;
+  }
+}
+.heroLinks,
+.promptLink,
+.promptPair,
+.promptEditor .importPrompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.heroLinks {
+  margin: 23px auto 0;
+  justify-content: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.heroLinks .allLink {
+  margin-top: 0;
+}
+.promptLink {
+  font-weight: 550;
+  font-size: 15px;
+  justify-content: center;
+}
+.promptLink:hover {
+  color: var(--blue);
+}
+.modal:has(.promptEditor) {
+  width: min(900px, 95vw);
+  color: var(--ink, #101828);
+  font-family: "DM Sans Variable", sans-serif;
+  letter-spacing: normal;
+}
+.promptGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.06fr;
+  gap: 24px;
+}
+.promptGrid fieldset,
+.promptPair label {
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  flex: 1;
+}
+.modal .promptGrid label {
+  margin: 0 0 14px;
+  font-size: 14px;
+  display: block;
+}
+.modal .promptGrid :is(select, input, textarea) {
+  font:
+    400 15px/1.5 "DM Sans Variable",
+    sans-serif;
+  display: block;
+  color: #121f36;
+  background: white;
+  margin-top: 6px;
+  border: 1px solid #d3dae6;
+  border-radius: 7px;
+  width: 100%;
+  padding: 9px 11px;
+  min-width: 0;
+}
+.modal .promptGrid .importPrompt {
+  display: flex;
+  color: #204fc1;
+  position: relative;
+  width: max-content;
+  cursor: pointer;
+  margin: 0;
+}
+.modal .promptGrid .importPrompt input {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+  margin: 0;
+}
+.importPrompt:focus-within {
+  outline: 2px solid var(--blue);
+}
+.promptGrid small {
+  color: #475977;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.promptPreview,
+.promptExplain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.promptPreview {
+  background: #f3f6fc;
+  padding: 20px;
+  border: 1px solid #dde4f1;
+  border-radius: 10px;
+}
+.promptExplain {
+  margin: auto 0;
+}
+.modal .promptPreview textarea {
+  flex: 1;
+  min-height: 190px;
+  margin: 0;
+  resize: vertical;
+  font:
+    13px/1.55 ui-monospace,
+    monospace;
+}
+.promptPreview .btn {
+  width: 100%;
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .promptGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heroLinks {
+    gap: 12px;
+  }
+  .heroLinks .promptLink {
+    font-size: 13px;
+  }
+  .promptPreview {
+    padding: 14px;
+  }
+  .modal .promptPreview textarea {
+    min-height: 240px;
+  }
+}

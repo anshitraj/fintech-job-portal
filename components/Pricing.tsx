@@ -5,13 +5,14 @@ import { useAccount } from "./Account";
 import { access } from "./Draft";
 import { Modal } from "./Modal";
 
-import { offer, plans, type Tier } from "../lib/plans";
-export function Pricing({ enabled }: { enabled: boolean }) {
+import { currentOffer, saleTiers, promptLimit } from "../lib/plans";
+import { AgentPrompt } from "./AgentPrompt";
+export function Pricing({ enabled, page = false }: { enabled: boolean; page?: boolean }) {
   const { gate } = useAccount();
   const [tier, setTier] = useState("");
   const [currency, change] = useState("inr");
-  const [cycle, bill] = useState("monthly");
-  const selected = offer(tier, currency, cycle);
+  const cycle = tier === "lifetime" ? "once" : "monthly";
+  const selected = currentOffer(tier, currency, cycle);
   function dismiss() {
     setTier("");
     if (location.hash === "#lifetime")
@@ -22,7 +23,7 @@ export function Pricing({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     function onHash() {
       if (location.hash === "#lifetime") {
-        setTier("basic");
+        setTier("lifetime");
         change("inr");
       } else setTier("");
     }
@@ -43,10 +44,9 @@ export function Pricing({ enabled }: { enabled: boolean }) {
     if (pending && location.hash === "#pricing") {
       sessionStorage.removeItem("planChoice");
       const p = JSON.parse(pending);
-      if (offer(p.tier, p.currency, p.cycle)) {
+      if (currentOffer(p.tier, p.currency, p.cycle)) {
         setTier(p.tier);
         change(p.currency);
-        bill(p.cycle);
       }
     }
     return () => window.removeEventListener("hashchange", onHash);
@@ -66,10 +66,20 @@ export function Pricing({ enabled }: { enabled: boolean }) {
     }
   }
   return (
-    <section className="wrap block" id="pricing">
-      <div className="sectionTop">
-        <h2>Simple pricing</h2>
-        <div className="switch">
+    <section className={"wrap block priceSection" + (page ? " pricePage" : "")} id="pricing">
+      <div className="priceHeading">
+        {page ? (
+          <h1>
+            Apply for free. <em>Get help when you need it.</em>
+          </h1>
+        ) : (
+          <h2>Choose your plan</h2>
+        )}
+        <p>
+          Get five personal agent prompts every 30 days. Search and apply directly as often as you
+          like.
+        </p>
+        <div className="switch" role="group" aria-label="Pricing currency">
           {["inr", "usd"].map((c) => (
             <button key={c} aria-pressed={currency === c} onClick={() => change(c)}>
               {c.toUpperCase()}
@@ -77,26 +87,41 @@ export function Pricing({ enabled }: { enabled: boolean }) {
           ))}
         </div>
       </div>
-      <p>
-        Every job is open to everyone. Apply directly, track progress and write emails and cover letters
-        for free.
-      </p>
-      <div className="switch" style={{ width: "fit-content", marginTop: 24 }}>
-        <button aria-pressed={cycle === "monthly"} onClick={() => bill("monthly")}>
-          Monthly
-        </button>
-        <button aria-pressed={cycle === "pass"} onClick={() => bill("pass")}>
-          3-month pass
-        </button>
-      </div>
       <div className="tiers">
-        {(Object.keys(plans) as Tier[]).map((id) => {
-          const t = offer(id, currency, cycle)!;
+        <article>
+          <h3>Free</h3>
+          <div className="amount">{currency === "inr" ? "₹0" : "$0"}</div>
+          <small>No credit card required</small>
+          <ul>
+            {[
+              promptLimit() + " job prompts per 30 days",
+              "Unlimited searches and direct applications",
+              "Resume matching and saved jobs",
+              "Cold emails and LinkedIn DMs",
+              "Application tracker and job alerts",
+            ].map((f) => (
+              <li key={f}>
+                <Check size={16} />
+                {f}
+              </li>
+            ))}
+          </ul>
+          <a className="btn plain" href="/jobs">
+            Browse jobs <ArrowRight size={16} />
+          </a>
+        </article>
+        {saleTiers.map((id) => {
+          const t = currentOffer(id, currency, id === "lifetime" ? "once" : "monthly")!;
           return (
             <article key={id}>
               <h3>{t.name}</h3>
-              <div className="amount">{t.label}</div>
-              <small>{t.note}</small>
+              <div className="amount">
+                {t.label}
+                {t.recurring && <span> / month</span>}
+              </div>
+              <small>
+                {t.recurring ? "Renews monthly · Cancel anytime" : "One payment · No renewals"}
+              </small>
               <ul>
                 {t.features.map((f) => (
                   <li key={f}>
@@ -106,7 +131,7 @@ export function Pricing({ enabled }: { enabled: boolean }) {
                 ))}
               </ul>
               <button
-                className={"btn " + (id === "pro" ? "blue" : "plain")}
+                className={"btn " + (id === "monthlyPro" ? "blue" : "plain")}
                 onClick={() => setTier(id)}
                 disabled={busy}
               >
@@ -117,9 +142,64 @@ export function Pricing({ enabled }: { enabled: boolean }) {
         })}
       </div>
       <p className="attribution">
-        Auto-apply requires the desktop Chrome extension. Daily limits reset at midnight in India.{" "}
-        {enabled ? "" : "Checkout is coming soon."} <a href="/jobs">Browse free jobs →</a>
+        Paid plans include all free tools. {enabled ? "" : "Checkout is not enabled yet. "}
+        {!page && <a href="/pricing">Compare plans and limits →</a>}
       </p>
+      {page && (
+        <>
+          <div className="promptExample">
+            <div>
+              <h2>
+                Bring your own <em>AI assistant.</em>
+              </h2>
+              <p>
+                Use Muse, Grok, Claude, Codex or another assistant. Copy a search prompt here, or
+                open a job to prepare an application with examples from your resume.
+              </p>
+              <AgentPrompt label="Try a search prompt" />
+            </div>
+            <div className="promptSample">
+              <strong>Example · Payments analyst</strong>
+              <p>
+                Check the employer’s listing, then compare the role with my experience reconciling
+                payouts in SQL. Show me any gaps and ask for missing details before preparing
+                answers.
+              </p>
+              <small>Review every answer before submitting.</small>
+            </div>
+          </div>
+          <div className="priceFaq">
+            <h2>Plan questions</h2>
+            {[
+              [
+                "What counts as one prompt?",
+                "Preparing a personal application prompt for a new opening uses one slot for 30 days. Edits, repeat copies and switching assistants are free within that window. General search prompts are unlimited.",
+              ],
+              [
+                "Can I still apply after using all my prompts?",
+                "Yes. Every employer link stays open. You can always apply directly, track applications and write outreach for free.",
+              ],
+              [
+                "What does the assistant receive?",
+                "Only the text you choose to paste. Review the prompt for sensitive information. Your assistant may have its own subscription or usage costs.",
+              ],
+              [
+                "How do resume reworks and auto-apply work?",
+                "Pro includes 15 reworks per day and Lifetime includes 40. The daily limit resets at midnight in India. The desktop Chrome extension fills supported forms. You review and approve submission.",
+              ],
+              [
+                "How does billing work?",
+                "Pro renews monthly until you cancel in Resume Studio. Lifetime is a single payment. Existing members keep the terms of their original purchase.",
+              ],
+            ].map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </>
+      )}
       {selected && (
         <Modal title={selected.name + " offer"} close={dismiss} wide>
           <div className="offer">

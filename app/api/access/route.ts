@@ -2,7 +2,7 @@ import { portalRequest } from "../../../lib/request";
 import { currentUser } from "../../../lib/auth";
 import { membership } from "../../../lib/membership";
 import { confirm } from "../../../lib/billing";
-import { offer } from "../../../lib/plans";
+import { currentOffer } from "../../../lib/plans";
 import Stripe from "stripe";
 
 export async function POST(request: Request) {
@@ -26,9 +26,9 @@ export async function POST(request: Request) {
       return Response.json({ url: portal.url });
     }
     if (body.action === "checkout") {
-      const plan = offer(body.plan, body.currency, body.cycle);
+      const plan = currentOffer(body.plan, body.currency, body.cycle);
       if (!plan) return fail("Choose a valid plan.");
-      if (active && (active.tier !== "basic" || plan.tier === "basic"))
+      if (active && active.tier !== "basic")
         return fail("You have an active plan. See your resume studio for billing details.");
       const checkout = await stripe.checkout.sessions.create({
         mode: plan.recurring ? "subscription" : "payment",
@@ -50,8 +50,8 @@ export async function POST(request: Request) {
             quantity: 1,
           },
         ],
-        success_url: site + "/?purchase={CHECKOUT_SESSION_ID}#pricing",
-        cancel_url: site + "/#pricing",
+        success_url: site + "/pricing?purchase={CHECKOUT_SESSION_ID}",
+        cancel_url: site + "/pricing",
       });
       return Response.json({ url: checkout.url });
     }

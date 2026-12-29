@@ -296,17 +296,16 @@ export function Studio({
                 <Versions cv={cv} restore={replace} title="" canSave={false} />
                 <h2>{mode ? "Auto-apply" : "Build your resume"}</h2>
                 <p>
-                  Basic includes a resume builder, PDF exports, two tailored reworks a day (five a
-                  week) and assisted form filling in Chrome. Import PDF or Word, then build a
-                  one-page resume or allow two pages for longer careers. You review and submit each
-                  application.
+                  Paid plans include a resume builder, PDF exports, tailored reworks and assisted
+                  form filling in Chrome. Import PDF or Word, then build a one-page resume or allow
+                  two pages for longer careers. You review and submit each application.
                 </p>
                 <p>
                   Only these tools require a paid plan. Your matches, saved jobs, emails and direct
                   applications stay free.
                 </p>
-                <a className="btn blue" href="/#pricing">
-                  See plans from ₹199 <ArrowUpRight size={16} />
+                <a className="btn blue" href="/pricing">
+                  See plans from ₹{plans.monthlyPro.inr} <ArrowUpRight size={16} />
                 </a>
                 <a className="btn plain" href="/jobs">
                   Browse jobs

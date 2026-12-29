@@ -4,7 +4,7 @@ import { plans, type Tier } from "./plans.ts";
 export function membership(owner: string) {
   const row = database()
     .prepare(
-      "SELECT tier,until,subscription,customer FROM memberships WHERE owner=? AND (until IS NULL OR until>?) ORDER BY CASE tier WHEN 'pro' THEN 3 WHEN 'starter' THEN 2 ELSE 1 END DESC,until DESC LIMIT 1",
+      "SELECT tier,until,subscription,customer FROM memberships WHERE owner=? AND (until IS NULL OR until>?) ORDER BY CASE tier WHEN 'lifetime' THEN 5 WHEN 'monthlyPro' THEN 4 WHEN 'pro' THEN 3 WHEN 'starter' THEN 2 ELSE 1 END DESC,until DESC LIMIT 1",
     )
     .get(owner, Date.now()) as
     | { tier: Tier; until: number | null; subscription: string | null; customer: string | null }

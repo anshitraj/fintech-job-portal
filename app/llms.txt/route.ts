@@ -12,7 +12,7 @@ export function GET() {
       "",
       "- [Search jobs](" + origin + "/jobs) — Browse for free and apply on employer sites.",
       "- [How it works](" + origin + "/#faq) — Job sources, matching, currencies and applications.",
-      "- [Plans](" + origin + "/#pricing) — Paid resume and application tools.",
+      "- [Plans](" + origin + "/pricing) — Paid resume and application tools.",
       "- [Current job and company pages](" + origin + "/sitemap.xml)",
       "",
       "Check the employer page before applying. First seen is when we discovered an opening. Posted is the employer’s date.",

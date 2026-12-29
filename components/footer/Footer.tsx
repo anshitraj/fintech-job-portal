@@ -69,7 +69,7 @@ function destination(title: string, label: string) {
   if (label === "Internships") return "/jobs?type=Internship";
   if (title === "Find jobs") return "/jobs?mode=" + label.split(" ")[0];
   return (
-    { "How it works": "/#how", Pricing: "/#pricing", FAQs: "/#faq" } as Record<string, string>
+    { "How it works": "/#how", Pricing: "/pricing", FAQs: "/#faq" } as Record<string, string>
   )[label];
 }
 

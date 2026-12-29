@@ -52,13 +52,15 @@ Only paid accounts can invoke tailoring. A reservation prevents duplicate in-fli
 
 ## Plans
 
-| Plan | India | USD | Resume reworks |
-| --- | ---: | ---: | --- |
-| Basic | ₹199 once | $2 once | 2 per day, 5 per week |
-| Starter | ₹499 monthly | $7 monthly | 15 per day |
-| Pro | ₹1,499 monthly | $19 monthly | 40 per day |
+| Plan | India | USD | New job prompts per rolling 30 days | Resume reworks |
+| --- | ---: | ---: | ---: | --- |
+| Free | ₹0 | $0 | 5 | — |
+| Pro | ₹199 monthly | $3.99 monthly | 30 | 15 per day |
+| Lifetime | ₹499 once | $19 once | 100 | 40 per day |
 
-Starter and Pro also have nonrenewing three-month passes at three times the monthly price. Daily limits reset at midnight in India. Weeks start on Monday. A prior Basic purchase remains after a higher plan expires. Only Studio and assisted form filling require payment. Prices and limits live in `lib/plans.ts` and `lib/membership.ts`.
+The home page and `/pricing` use the same catalog as Stripe. New purchases use monthlyPro or lifetime. Earlier Basic, Starter and Pro memberships retain their original terms. Daily rework limits reset at midnight in India. Direct applications remain free.
+
+Choose **Copy agent prompt** on the homepage for unlimited job search prompts. Choose **Personal agent prompt** in a listing to prepare a specific application with Muse, Claude, Grok, Codex or another assistant. The editor imports resume examples locally. Preparing a role sends the job ID to the server to check availability and record one slot. Edits and switching assistants within 30 days use the same slot. Applicants review the text before copying it into their own assistant. No third-party agent is contacted by the portal. The prompt asks for a final manual review. External tools are independent and may charge for usage.
 
 ## Storage, discovery and readiness
 

@@ -47,7 +47,7 @@ const faq = [
   ],
   [
     "What do paid plans cover?",
-    "Only the resume builder, PDF exports, tailored reworks and auto-apply tools need a paid plan. Every job and direct application is free. Auto-apply helps fill supported forms and leaves you in control of submission.",
+    "Start with five personal job prompts per 30 days. Paid plans add more prompts, the resume builder, PDF exports, tailored reworks and auto-apply. Every job and direct application is free. Auto-apply helps fill supported forms and leaves you in control of submission.",
   ],
 ];
 export function generateMetadata() {

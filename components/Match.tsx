@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { ArrowRight, FileText, Upload, LockKeyhole, ChevronRight } from "lucide-react";
+import { AgentPrompt } from "./AgentPrompt";
 import { Modal } from "./Modal";
 import { readDocument } from "../lib/read-document";
 import { keywords } from "../lib/match";
@@ -118,11 +119,15 @@ export function Match({ total }: { total: number }) {
         </p>
       )}
       <div className="fine">
-        <LockKeyhole size={14} /> No signup to search <span>·</span> Your resume stays on your device
+        <LockKeyhole size={14} /> No signup to search <span>·</span> Your resume stays on your
+        device
       </div>
-      <a className="allLink" href="/jobs">
-        Browse {total ? count(total) : "all"} open jobs <ChevronRight size={16} />
-      </a>
+      <div className="heroLinks">
+        <AgentPrompt role={input} />
+        <a className="allLink" href="/jobs">
+          Browse {total ? count(total) : "all"} open jobs <ChevronRight size={16} />
+        </a>
+      </div>
       {show && (
         <Modal title="Find your matches" close={() => setShow(false)}>
           <h2>What do you do?</h2>
@@ -130,14 +135,14 @@ export function Match({ total }: { total: number }) {
             <>
               <p className="profileLink">{link}</p>
               <p>
-                We can’t read a LinkedIn page from its URL alone. Paste your headline or skills to match
-                jobs. Your link is kept in this tab for application drafts.
+                We can’t read a LinkedIn page from its URL alone. Paste your headline or skills to
+                match jobs. Your link is kept in this tab for application drafts.
               </p>
             </>
           ) : (
             <p>
-              Enter the role or skills you want to match. You can also upload a resume on the previous
-              screen.
+              Enter the role or skills you want to match. You can also upload a resume on the
+              previous screen.
             </p>
           )}
           <form

@@ -39,6 +39,7 @@ export function Dashboard() {
   const [selected, pick] = useState("");
   const [dialog, open] = useState("");
   const [draft, write] = useState(false);
+  const [promptJob, setPromptJob] = useState("");
   const [profile, set] = useState("");
   const [query, search] = useState("");
   const [limit, more] = useState(20);
@@ -74,7 +75,7 @@ export function Dashboard() {
     const { job, action } = JSON.parse(raw);
     if (!job) {
       if (action === "pricing") {
-        location.assign("/#pricing");
+        location.assign("/pricing#pricing");
         return;
       }
       if (action === "searches") open("searches");
@@ -95,6 +96,7 @@ export function Dashboard() {
       switchTo(action === "save" ? "Saved" : "Tracker");
     }
     if (action === "draft") write(true);
+    if (action === "prompt") setPromptJob(job);
     open("job");
   }, [account]);
   const terms = useMemo(
@@ -453,7 +455,11 @@ export function Dashboard() {
         <Detail
           key={selected}
           id={selected}
-          close={() => open("")}
+          startPrompt={promptJob === selected}
+          close={() => {
+            setPromptJob("");
+            open("");
+          }}
           state={state}
           code="USD"
           fx={data.report.fx}
