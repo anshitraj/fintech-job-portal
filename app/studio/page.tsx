@@ -24,7 +24,13 @@ export default async function Page({
       unavailable={!!query.job && !job}
       job={
         job
-          ? { id: job.id, title: job.title, skills: job.skills, url: job.url, company: job.company }
+          ? {
+              id: job.id,
+              title: job.title,
+              skills: job.skills.replace(/\bgo\b/gi, "golang"),
+              url: job.url,
+              company: job.company,
+            }
           : undefined
       }
       ai={!!(plan && job?.description?.trim() && vertexConfig())}

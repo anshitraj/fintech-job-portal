@@ -1,4 +1,14 @@
 "use client";
+import { BulletCoach } from "./BulletCoach";
+import {
+  allLinks,
+  formats,
+  formatOf,
+  orderFor,
+  separateContacts,
+  showSummary,
+  type Format,
+} from "../lib/resume-design";
 import { useAccount } from "./Account";
 import { duplicate, Warning } from "./Activity";
 import { Versions } from "./SearchLibrary";
@@ -20,7 +30,6 @@ import {
   importText,
   fields,
   type Layout,
-  orderedSections,
   labels,
   limits,
 } from "../lib/resume";
@@ -36,12 +45,14 @@ import {
 type Target = { title: string; company: string; skills: string; url: string; id: string };
 const hints: Resume = {
   name: "Full name",
-  title: "Professional title · Role | Focus | Level",
+  title: "Professional title · Optional",
   achievements: "Achievements, awards or publications",
   email: "Email",
   phone: "Phone",
   location: "City and country",
-  link: "LinkedIn, GitHub or portfolio URLs",
+  github: "GitHub profile URL",
+  linkedin: "LinkedIn profile URL",
+  link: "Portfolio or additional links",
   skills: "Skills, separated by commas",
   summary: "Summary · Optional, 2–3 lines",
   experience: "Experience",
@@ -52,16 +63,20 @@ const hints: Resume = {
 };
 const example = {
   ...empty,
-  name: "Asha Mehta",
-  title: "Payments analyst | SQL, reconciliation | Early career",
-  email: "asha@example.com",
+  name: "Anika Rao",
+  title: "Backend Engineer",
+  email: "anika@example.com",
+  phone: "+1 415 555 0142",
   location: "Bengaluru, India",
-  summary: "Payments analyst with experience in settlement reconciliation and merchant reporting.",
-  skills: "SQL, Python, Tableau, Risk analysis",
+  github: "github.com/anika-example",
+  linkedin: "linkedin.com/in/anika-example",
+  summary: "Backend engineer building payment APIs and settlement tools in Go and Python.",
+  skills: "Languages: Go, Python, SQL\nInfrastructure: Kafka, Redis, PostgreSQL",
   experience:
-    "Payments analyst | Sep 2025 to Present\nExample Bank, Bengaluru\n• Reconciled merchant settlements across three payment rails.\n• Built SQL checks to identify delayed transfers.",
-  projects: "Merchant risk dashboard:\n• Visualized chargeback trends by merchant category.",
-  education: "B.Com. · Finance · 2023",
+    "Backend Engineer | Cedar Lane Payments | Jul 2024 to Present\n• Cut p95 checkout latency from 840 ms to 310 ms by batching PostgreSQL reads.\n• Prevented repeat charges by adding idempotency keys to an API handling 2 million requests a day.\n• Reduced daily reconciliation from 95 to 30 minutes with a Python job that flags unmatched transfers.",
+  projects:
+    "Ledger Replay | Go, PostgreSQL\n• Replayed 100,000 synthetic transactions to check balances after worker restarts.",
+  education: "B.Tech. in Computer Science | Example Institute of Technology | 2018 to 2022",
 };
 export function Studio({
   id,
@@ -99,6 +114,20 @@ export function Studio({
   const [master, keepMaster] = useState<Resume>();
   const [layout, arrange] = useState<Layout>("experience");
   const [pages, limit] = useState(1);
+  const [format, setFormat] = useState<Format>("classic");
+  const [summaryChoice, pickSummary] = useState<boolean>();
+  const includeSummary = showSummary(level, summaryChoice);
+  const visible = includeSummary ? cv : { ...cv, summary: "" };
+  const order = orderFor(layout, format).filter((k) => includeSummary || k !== "summary");
+  const links = allLinks(cv).join(" | ");
+  const lookKey = "resumeLook:" + id;
+  function setLook(next: Format, summary: boolean | undefined) {
+    setFormat(next);
+    pickSummary(summary);
+    stage("");
+    preview(undefined);
+    sessionStorage.setItem(lookKey, JSON.stringify({ format: next, summary }));
+  }
   const [paste, pasting] = useState<SourceText>();
   const [draft, propose] = useState<{ draft: Resume; evidence?: Evidence[]; skipped?: number }>();
   const [confirmAI, askAI] = useState(false);
@@ -117,6 +146,9 @@ export function Studio({
   }
   useEffect(() => {
     if (tier) {
+      const look = JSON.parse(sessionStorage.getItem(lookKey) || "{}");
+      setFormat(formatOf(look.format));
+      pickSummary(typeof look.summary === "boolean" ? look.summary : undefined);
       const prefs = JSON.parse(sessionStorage.getItem("resumePrefs:" + id) || "null");
       if (prefs && Object.hasOwn(levels, prefs.level)) {
         setLevel(prefs.level);
@@ -126,11 +158,11 @@ export function Studio({
       const original = sessionStorage.getItem(masterKey);
       if (original) keepMaster({ ...empty, ...JSON.parse(original) });
       const last = sessionStorage.getItem(key);
-      if (last) set({ ...empty, ...JSON.parse(last) });
+      if (last) set(separateContacts({ ...empty, ...JSON.parse(last) }));
     }
     if (job) sessionStorage.setItem("studioTarget", location.pathname + location.search);
     else sessionStorage.removeItem("studioTarget");
-  }, [key, tier, job, id, masterKey]);
+  }, [key, tier, job, id, masterKey, lookKey]);
   function change(value: Resume) {
     set(value);
     stage("");
@@ -140,12 +172,12 @@ export function Studio({
   }
   function replace(value: Resume) {
     save(cv);
-    change(value);
+    change(separateContacts(value));
     propose(undefined);
     reviewFit(undefined);
   }
   function parse(text: string) {
-    const imported = importText(text);
+    const imported = separateContacts(importText(text));
     replace(imported);
     if (!master) markMaster(imported);
     pasting(undefined);
@@ -189,7 +221,9 @@ export function Studio({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cv: value,
+          cv: includeSummary ? value : { ...value, summary: "" },
+          includeSummary,
+          format,
           job: job?.id,
           action: action === "preview" ? "pdf" : action,
           layout,
@@ -230,7 +264,7 @@ export function Studio({
             name: value.name,
             email: value.email,
             phone: value.phone,
-            link: value.link,
+            link: allLinks(value).join(" | "),
             location: value.location,
             pdf,
             url: job.url,
@@ -240,7 +274,12 @@ export function Studio({
           }),
         );
       } else if (action === "preview")
-        preview({ blob, pages: rendered, size: response.headers.get("X-Resume-Type-Size") || "" });
+        preview({
+          blob,
+          pages: rendered,
+          fill: Number(response.headers.get("X-Resume-Fill")),
+          size: response.headers.get("X-Resume-Type-Size") || "",
+        });
       else download(blob);
     } catch {
       notice("The studio couldn’t complete your request. Please retry.");
@@ -249,7 +288,7 @@ export function Studio({
       setGenerating(false);
     }
   }
-  const length = Object.values(cv).join(" ").trim().split(/\s+/).filter(Boolean).length;
+  const length = Object.values(visible).join(" ").trim().split(/\s+/).filter(Boolean).length;
   return (
     <main className="workroom">
       <div className="wrap">
@@ -322,7 +361,7 @@ export function Studio({
                   </button>
                 </div>
                 <Versions
-                  cv={cv}
+                  cv={visible}
                   restore={replace}
                   title={job ? job.title + " · " + job.company : "My resume"}
                 />
@@ -468,6 +507,7 @@ export function Studio({
                           onChange={(e) => {
                             const next = e.target.value as Level;
                             setLevel(next);
+                            setLook(format, undefined);
                             arrange(next === "student" ? "education" : "experience");
                             limit(1);
                             stage("");
@@ -507,14 +547,58 @@ export function Studio({
                       {level === "unset"
                         ? "Choose a level to set section order and length."
                         : level === "student"
-                          ? "Education and projects come first."
-                          : "Experience comes first."}{" "}
+                          ? "Education and projects lead the student format."
+                          : "Your format sets the section order."}{" "}
                       {level === "experienced"
                         ? "Allow a second page only for relevant work."
                         : level === "unset"
                           ? ""
                           : "One page for under five years of experience."}
                     </small>
+                    <fieldset className="formatPick" disabled={busy}>
+                      <legend>Resume format</legend>
+                      <div>
+                        {(Object.keys(formats) as Format[]).map((f) => (
+                          <button
+                            key={f}
+                            className={"formatTile style-" + f}
+                            type="button"
+                            aria-pressed={format === f}
+                            onClick={() => setLook(f, summaryChoice)}
+                          >
+                            <b>{formats[f][0]}</b>
+                            <small>
+                              {layout === "education" && ["technical", "projects"].includes(f)
+                                ? formats[f][1].split(" · ")[0] + " · education first"
+                                : formats[f][1]}
+                            </small>
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <fieldset className="summaryPick" disabled={busy}>
+                      <legend>Include a professional summary?</legend>
+                      <div>
+                        {[true, false].map((v) => (
+                          <label key={String(v)}>
+                            <input
+                              type="radio"
+                              name="includeSummary"
+                              checked={includeSummary === v}
+                              onChange={() => setLook(format, v)}
+                            />
+                            {v ? "Yes" : "No"}
+                          </label>
+                        ))}
+                      </div>
+                      <small>
+                        {includeSummary
+                          ? "Write two short lines about your work. Leave the field empty to omit it."
+                          : cv.summary
+                            ? "Your draft is kept in this tab and left out of the export."
+                            : "The resume starts with your first section."}
+                      </small>
+                    </fieldset>
                     <details className="targetList">
                       <summary>Master resume {master ? "· saved in this tab" : ""}</summary>
                       <p>Keep a complete copy before making changes for a particular job.</p>
@@ -542,93 +626,110 @@ export function Studio({
                         )}
                       </div>
                     </details>
-                    {[
-                      ...fields.filter((f) => !sections.some((s) => s === f)),
-                      ...orderedSections(layout),
-                    ].map((field) => (
-                      <div className="resumeInput" key={field}>
-                        <div className="entryHead">
-                          <label htmlFor={"cv-" + field}>{hints[field]}</label>
-                          {field === "experience" && (
-                            <span className="entryActions">
+                    {[...fields.filter((f) => !sections.some((s) => s === f)), ...order].map(
+                      (field) => (
+                        <div className="resumeInput" key={field}>
+                          <div className="entryHead">
+                            <label htmlFor={"cv-" + field}>{hints[field]}</label>
+                            {field === "experience" && (
+                              <span className="entryActions">
+                                <button
+                                  className="textLink"
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => openEntry("Role")}
+                                >
+                                  + Role
+                                </button>
+                                <button
+                                  type="button"
+                                  className="textLink"
+                                  disabled={busy}
+                                  onClick={() => openEntry("Career break")}
+                                >
+                                  + Career break
+                                </button>
+                              </span>
+                            )}
+                            {field === "education" && (
                               <button
-                                className="textLink"
                                 type="button"
+                                className="textLink"
                                 disabled={busy}
-                                onClick={() => openEntry("Role")}
+                                onClick={() => openEntry("Education")}
                               >
-                                + Role
+                                + Education
                               </button>
+                            )}
+                            {field === "projects" && (
                               <button
                                 type="button"
                                 className="textLink"
                                 disabled={busy}
-                                onClick={() => openEntry("Career break")}
+                                onClick={() => openEntry("Project")}
                               >
-                                + Career break
+                                + Project
                               </button>
-                            </span>
+                            )}
+                            {field === "skills" && cv.skills.trim() && !cv.skills.includes(":") && (
+                              <button
+                                type="button"
+                                className="textLink"
+                                disabled={busy}
+                                onClick={() => replace({ ...cv, skills: groupSkills(cv.skills) })}
+                              >
+                                Group skills
+                              </button>
+                            )}
+                          </div>
+                          {cv[field].length > limits[field] && (
+                            <strong className="error">
+                              {" "}
+                              {cv[field].length - limits[field]} characters over the limit
+                            </strong>
                           )}
-                          {field === "education" && (
-                            <button
-                              type="button"
-                              className="textLink"
+                          {sections.some((s) => s === field) ? (
+                            <textarea
+                              id={"cv-" + field}
+                              rows={field === "experience" ? 7 : 3}
                               disabled={busy}
-                              onClick={() => openEntry("Education")}
-                            >
-                              + Education
-                            </button>
+                              value={cv[field]}
+                              placeholder={
+                                field === "experience"
+                                  ? "Title | Jan 2024 to Present\nCompany, City\n- What changed, by how much and how you did it"
+                                  : ""
+                              }
+                              onChange={(e) => change({ ...cv, [field]: e.target.value })}
+                            />
+                          ) : (
+                            <input
+                              id={"cv-" + field}
+                              placeholder={
+                                field === "github"
+                                  ? "github.com/username"
+                                  : field === "linkedin"
+                                    ? "linkedin.com/in/username"
+                                    : undefined
+                              }
+                              disabled={busy}
+                              value={cv[field]}
+                              onChange={(e) => change({ ...cv, [field]: e.target.value })}
+                            />
                           )}
-                          {field === "projects" && (
-                            <button
-                              type="button"
-                              className="textLink"
+                          {(field === "experience" ||
+                            field === "projects" ||
+                            field === "achievements") && (
+                            <BulletCoach
+                              key={cv[field]}
+                              cv={cv}
+                              section={field}
+                              apply={replace}
                               disabled={busy}
-                              onClick={() => openEntry("Project")}
-                            >
-                              + Project
-                            </button>
-                          )}
-                          {field === "skills" && cv.skills.trim() && !cv.skills.includes(":") && (
-                            <button
-                              type="button"
-                              className="textLink"
-                              disabled={busy}
-                              onClick={() => replace({ ...cv, skills: groupSkills(cv.skills) })}
-                            >
-                              Group skills
-                            </button>
+                            />
                           )}
                         </div>
-                        {cv[field].length > limits[field] && (
-                          <strong className="error">
-                            {" "}
-                            {cv[field].length - limits[field]} characters over the limit
-                          </strong>
-                        )}
-                        {sections.some((s) => s === field) ? (
-                          <textarea
-                            id={"cv-" + field}
-                            rows={field === "experience" ? 7 : 3}
-                            disabled={busy}
-                            value={cv[field]}
-                            placeholder={
-                              field === "experience"
-                                ? "Title | Jan 2024 to Present\nCompany, City\n- What changed, by how much and how you did it"
-                                : ""
-                            }
-                            onChange={(e) => change({ ...cv, [field]: e.target.value })}
-                          />
-                        ) : (
-                          <input
-                            id={"cv-" + field}
-                            disabled={busy}
-                            value={cv[field]}
-                            onChange={(e) => change({ ...cv, [field]: e.target.value })}
-                          />
-                        )}
-                      </div>
-                    ))}
+                      ),
+                    )}
                   </>
                 )}
               </>
@@ -664,7 +765,10 @@ export function Studio({
                     <Download size={16} /> Download PDF
                   </button>
                 </div>
-                <Review cv={cv} skills={[job?.skills, ...targets.map((t) => t.skills)].join(" ")} />
+                <Review
+                  cv={visible}
+                  skills={[job?.skills, ...targets.map((t) => t.skills)].join(" ")}
+                />
                 <div className="draftStats">
                   <span>
                     {length} words · {pages === 1 ? "One-page target" : "Two pages max"}
@@ -683,19 +787,19 @@ export function Studio({
               </p>
             )}
             {!tier && <small>Sample resume · Fictional applicant</small>}
-            <article className="paper">
+            <article className={"paper style-" + format}>
               <h2>{cv.name || "Your name"}</h2>
               {cv.title && <span>{cv.title}</span>}
               <small>
                 {[cv.location, cv.email, cv.phone].filter(Boolean).join("   |   ")}
-                {cv.link && (
+                {links && (
                   <>
                     <br />
-                    {cv.link}
+                    {links}
                   </>
                 )}
               </small>
-              {orderedSections(layout).map((k) =>
+              {order.map((k) =>
                 cv[k] ? (
                   <div key={k}>
                     <h3>{labels[k]}</h3>
@@ -760,11 +864,11 @@ export function Studio({
       )}
       {draft && (
         <Changes
-          cv={cv}
+          cv={visible}
           {...draft}
           apply={(value) => {
             if (!master) markMaster(cv);
-            replace(value);
+            replace(includeSummary ? value : { ...value, summary: cv.summary });
           }}
           close={() => propose(undefined)}
         />
@@ -773,11 +877,11 @@ export function Studio({
         <FitReview
           result={overflow}
           limit={pages}
-          cv={cv}
+          cv={visible}
           close={() => reviewFit(undefined)}
           apply={(value) => {
             if (!master) markMaster(cv);
-            replace(value);
+            replace(includeSummary ? value : { ...value, summary: cv.summary });
             generate("preview", value);
           }}
           allowTwo={

@@ -1,3 +1,4 @@
+import { multipleSentences, samePoint } from "./resume-check.ts";
 import { banned, personal } from "./resume-playbook.ts";
 import { bullet, sections, readResume, type Resume, type Section } from "./resume.ts";
 import type { Job } from "./types.ts";
@@ -13,7 +14,7 @@ const instructions = [
   "Use the job description to identify up to five important qualifications. For each assessment, copy a short exact contiguous quote from the job description (8–180 characters) into requirement. Give the ID of the single strongest resume line that directly demonstrates it, or 0 if none. Prefer achievements over skills lists. Do not infer a match from a related skill.",
   "Suggest up to eight concise rewrites of editable resume lines to highlight relevant demonstrated work. Use one sourceId per edit, no bullet symbol, one line, the applicant's language and active verbs. Preserve exact metrics, scope, tense, seniority, attribution and meaning. Keep deliverables and quantities literal, including singular versus plural. A report is not necessarily a dashboard. Do not merge lines or claim a qualification based on the posting. Only rewrite where the wording improves the match.",
   "Use the main posting first, then priorities shared with any comparison postings. Quote each requirement from a single description. Never mix the applicant's projects or roles.",
-  "Lead each bullet with a plain action verb and the result, then the measure and baseline if given, then how it was achieved, including tools only in context. Aim for one or two lines. Vary the wording. Keep nonnumeric outcomes when there are no metrics. Never guess scale. Avoid filler such as results-driven, innovative, passionate, robust, seamless, spearheaded and leveraged.",
+  "Lead each bullet with a plain action verb and the result, then the measure and baseline if given, then how it was achieved, including tools only in context. Use one short sentence per bullet. Aim for 12 to 24 words, usually one or two lines. Give each bullet a distinct contribution. Vary opening verbs without changing ownership or using inflated synonyms. Keep nonnumeric outcomes when there are no metrics. Never guess scale. Avoid filler such as results-driven, innovative, passionate, robust, seamless, spearheaded and leveraged.",
   "Optionally propose a short professional summary (two or three lines, under 50 words) specific to the role using only facts directly supported by up to four resume line IDs in summarySources. Otherwise return an empty summary and empty summarySources.",
   "No new skills, employers, job titles, ownership, numbers or assumptions. Do not include contact details or links. Do not make promises or describe the applicant as qualified unless their evidence supports it.",
 ].join("\n");
@@ -52,7 +53,14 @@ function redact(text: string, cv: Resume) {
     /[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:https?:\/\/|www\.|linkedin\.com\/|github\.com\/)\S+|(?:\+?\d(?:[ ().-]*\d){8,})/gi,
     "[private]",
   );
-  for (const contact of [cv.name, cv.email, cv.link, cv.phone]) {
+  for (const contact of [
+    cv.name,
+    cv.email,
+    cv.link,
+    cv.phone,
+    cv.github || "",
+    cv.linkedin || "",
+  ]) {
     if (contact.length >= 3) clean = clean.replaceAll(contact, "[private]");
   }
   return clean;
@@ -76,7 +84,12 @@ function sourceLines(cv: Resume) {
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
-const numbers = (s: string): string[] => s.match(/[$€£₹]?\d+(?:[.,]\d+)*(?:%|[kKmMbB]\b)?/g) ?? [];
+const numbers = (s: string): string[] =>
+  (
+    s.match(
+      /[$€£₹]?\d+(?:[.,]\d+)*(?:%|\s*(?:milliseconds?|ms|seconds?|secs?|s|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|requests?|accounts?|merchants?|customers?|users?|transactions?|payments?|million|billion|thousand|lakh|crore|[kmbx])\b)?/gi,
+    ) ?? []
+  ).map((n) => n.toLowerCase().replace(/\s+/g, ""));
 const technology = (s: string) =>
   s
     .toLowerCase()
@@ -95,7 +108,8 @@ function consistent(text: string, source: string, exactMetrics: boolean) {
     return false;
   const before = numbers(source),
     after = numbers(text);
-  if (exactMetrics && before.length !== after.length) return false;
+  if (exactMetrics && (before.length !== after.length || before.some((n, i) => after[i] !== n)))
+    return false;
   for (const n of after) {
     const pos = before.indexOf(n);
     if (pos === -1) return false;
@@ -161,6 +175,13 @@ function reviewOutput(raw: unknown, cv: Resume, postings: Posting[], lines: Line
     if (
       !line?.editable ||
       changed.has(line.id) ||
+      multipleSentences(text) ||
+      lines.some(
+        (other) =>
+          other.editable &&
+          other.id !== line.id &&
+          samePoint(text, draft[other.section].split("\n")[other.index]?.replace(bullet, "") ?? ""),
+      ) ||
       text.length > 230 ||
       text.split(/\s+/).length > 35 ||
       !consistent(text, line.text, true)
@@ -198,6 +219,7 @@ export async function tailorWithGemini(
   job: Target,
   config: VertexConfig,
   transport = fetch,
+  includeSummary = true,
 ) {
   const description = compact(job.description);
   const comparisons = (job.comparisons ?? []).map(({ title, company, description }) => ({
@@ -212,6 +234,16 @@ export async function tailorWithGemini(
     comparisons,
     resume: lines.map(({ id, section, text, editable }) => ({ id, section, text, editable })),
   };
-  const raw = await generateJson(config, instructions, data, schema, transport);
+  const prompt = includeSummary
+    ? instructions
+    : instructions.replace(
+        /Optionally propose[^\n]+/,
+        "Leave summary empty and return an empty summarySources array.",
+      );
+  const raw = await generateJson(config, prompt, data, schema, transport);
+  if (!includeSummary && record(raw)) {
+    raw.summary = "";
+    raw.summarySources = [];
+  }
   return reviewOutput(raw, cv, [data.job, ...comparisons], lines);
 }

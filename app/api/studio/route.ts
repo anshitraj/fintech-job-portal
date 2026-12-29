@@ -1,6 +1,7 @@
 import { portalRequest } from "../../../lib/request";
 import { currentUser } from "../../../lib/auth";
 import { membership, consume, remaining, reserveAI } from "../../../lib/membership";
+import { showSummary, formatOf } from "../../../lib/resume-design";
 import { readResume } from "../../../lib/resume";
 import { pageLimit } from "../../../lib/resume-playbook";
 import { rework, suggestCuts } from "../../../lib/rework";
@@ -23,6 +24,8 @@ export async function POST(req: Request) {
       "Include a name, email and at least one experience, project or education entry. Check the length of imported fields.",
       400,
     );
+  const includeSummary = showSummary(body.level, body.includeSummary);
+  if (!includeSummary) cv.summary = "";
   if (body.action === "tailor" || body.action === "tailor-ai") {
     const ids: unknown = body.targets ?? [];
     if (
@@ -53,7 +56,7 @@ export async function POST(req: Request) {
         return fail("A review is running or your limit has been reached. Try again later.", 429);
       let result;
       try {
-        result = await tailorWithGemini(cv, job, config);
+        result = await tailorWithGemini(cv, job, config, fetch, includeSummary);
         const ordered = readResume(rework(result.draft, job, false));
         if (ordered) result.draft = ordered;
       } catch {
@@ -85,7 +88,11 @@ export async function POST(req: Request) {
     if (body.action === "auto" && !job) return fail("Choose an active job first.", 410);
     try {
       const pages = pageLimit(body.level, body.pages);
-      const engine = typesetter(body.level === "student" ? "education" : "experience");
+      const engine = typesetter(
+        body.level === "student" ? "education" : "experience",
+        formatOf(body.format),
+        includeSummary,
+      );
       const fit = engine.fit(cv, pages);
       if (fit.pages > pages) {
         const cuts = suggestCuts(cv, job, pages, engine.compactCount);
@@ -99,6 +106,7 @@ export async function POST(req: Request) {
         headers: {
           "Content-Type": "application/pdf",
           "X-Resume-Pages": String(fit.pages),
+          "X-Resume-Fill": String(fit.fill),
           "X-Resume-Type-Size": String(fit.size),
           "Content-Disposition": "attachment; filename=resume.pdf",
           "Cache-Control": "private, no-store",

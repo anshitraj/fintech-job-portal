@@ -5,6 +5,17 @@ const terms = [
   "docker",
   "spark",
   "golang",
+  "kafka",
+  "redis",
+  "terraform",
+  "prometheus",
+  "grafana",
+  "spring boot",
+  "mysql",
+  "mongodb",
+  "grpc",
+  "graphql",
+  "django",
   "product management",
   "reconciliation",
   "regulatory",
@@ -142,6 +153,7 @@ const terms = [
 const normalize = (s: string) =>
   " " +
   s
+    .replace(/\bGo\b|^go$/g, "golang")
     .toLowerCase()
     .replace(/front[ -]end/g, "frontend")
     .replace(/back[ -]end/g, "backend")

@@ -1,12 +1,18 @@
+import { profileType } from "./resume-design.ts";
 import { bullet } from "./resume.ts";
 type Run = { str: string; transform: number[]; width: number; height: number };
 
 // A PDF can emit a separate text run for each font, letter or right-aligned date.
 export function pageText(runs: Run[]) {
   const rows: Run[][] = [];
-  for (const item of runs.filter((i) => i.str.trim()).sort((a, b) => b.transform[5] - a.transform[5])) {
+  for (const item of runs
+    .filter((i) => i.str.trim())
+    .sort((a, b) => b.transform[5] - a.transform[5])) {
     const last = rows.at(-1);
-    if (last && Math.abs(last[0].transform[5] - item.transform[5]) <= Math.max(2, item.height * 0.23))
+    if (
+      last &&
+      Math.abs(last[0].transform[5] - item.transform[5]) <= Math.max(2, item.height * 0.23)
+    )
       last.push(item);
     else rows.push([item]);
   }
@@ -45,7 +51,9 @@ export function pageParts(runs: Run[], height: number) {
   const items = runs.filter((i) => i.str.trim());
   const split = items.findIndex(
     (item, i) =>
-      i > 6 && items.length - i >= 4 && item.transform[5] - items[i - 1].transform[5] > height * 0.58,
+      i > 6 &&
+      items.length - i >= 4 &&
+      item.transform[5] - items[i - 1].transform[5] > height * 0.58,
   );
   if (split < 0) return { text: pageText(items), extra: "" };
   return { text: pageText(items.slice(0, split)), extra: pageText(items.slice(split)) };
@@ -62,30 +70,55 @@ export function wordLine(text: string) {
 }
 async function docxText(data: Uint8Array) {
   const { Unzip, UnzipInflate } = await import("fflate");
-  let length = 0,
-    complete = false;
+  const files = new Map<string, string>();
+  let length = 0;
   const stream = new Unzip((file) => {
-    if (file.name !== "word/document.xml") return;
-    if (complete || (file.originalSize ?? 0) > limit) throw Error("Invalid Word document");
+    if (!["word/document.xml", "word/_rels/document.xml.rels"].includes(file.name)) return;
+    if (files.has(file.name) || (file.originalSize ?? 0) > limit)
+      throw Error("Invalid Word document");
+    const decoder = new TextDecoder();
+    let body = "";
     file.ondata = (err, chunk, final) => {
       if (err) throw err;
-      if (length + chunk.length > limit) throw Error("Document too large");
-      bytes.set(chunk, length);
       length += chunk.length;
-      complete = final;
+      if (length > limit) throw Error("Document too large");
+      body += decoder.decode(chunk, { stream: !final });
+      if (final) files.set(file.name, body);
     };
     file.start();
   });
-  const limit = 4 * 1024 * 1024,
-    bytes = new Uint8Array(limit);
+  const limit = 4 * 1024 * 1024;
   stream.register(UnzipInflate);
-  for (let i = 0; i < data.length && !complete; i += 4096)
+  for (let i = 0; i < data.length; i += 4096)
     stream.push(data.subarray(i, i + 4096), i + 4096 >= data.length);
-  if (!complete) throw Error("Missing document");
-  const src = new TextDecoder().decode(bytes.subarray(0, length));
+  const src = files.get("word/document.xml");
+  if (!src) throw Error("Missing document");
+  const rels = files.get("word/_rels/document.xml.rels") || "";
+  if (/<!DOCTYPE|<!ENTITY/i.test(rels)) throw Error("Unexpected XML declaration");
+  const profiles = new Map<string, string>();
+  if (rels) {
+    const xml = new DOMParser().parseFromString(rels, "application/xml");
+    for (const rel of Array.from(xml.getElementsByTagNameNS("*", "Relationship"))) {
+      const target = rel.getAttribute("Target") || "";
+      if (profileType(target)) profiles.set(rel.getAttribute("Id") || "", target);
+    }
+  }
   if (/<!DOCTYPE|<!ENTITY/i.test(src)) throw Error("Unexpected XML declaration");
   const doc = new DOMParser().parseFromString(src, "application/xml");
   if (doc.querySelector("parsererror")) throw Error("Invalid document");
+  for (const node of Array.from(doc.getElementsByTagNameNS("*", "hyperlink"))) {
+    const target = profiles.get(node.getAttribute("r:id") || "");
+    const label = node.getElementsByTagNameNS("*", "t")[0];
+    if (
+      target &&
+      label &&
+      /^(?:github|linkedin)(?: profile)?$/i.test(node.textContent?.trim() || "")
+    ) {
+      label.textContent = target;
+      for (const extra of Array.from(node.getElementsByTagNameNS("*", "t")).slice(1))
+        extra.textContent = "";
+    }
+  }
   return Array.from(doc.getElementsByTagNameNS("*", "p"))
     .map((p) => {
       const line = wordLine(
@@ -126,12 +159,34 @@ export async function readDocument(file: File): Promise<SourceText> {
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);
       const { items } = await page.getTextContent();
-      pages.push(
-        pageParts(
-          items.filter((item) => "str" in item),
-          page.getViewport({ scale: 1 }).height,
-        ),
+      const parts = pageParts(
+        items.filter((item) => "str" in item),
+        page.getViewport({ scale: 1 }).height,
       );
+      if (i === 1) {
+        const annotations = await page.getAnnotations();
+        const height = page.getViewport({ scale: 1 }).height;
+        for (const a of annotations) {
+          if (
+            a.subtype !== "Link" ||
+            typeof a.url !== "string" ||
+            !profileType(a.url) ||
+            !(a.rect?.[1] > height * 0.7)
+          )
+            continue;
+          const kind = profileType(a.url);
+          const lines = parts.text.split("\n");
+          for (let n = 0; n < Math.min(lines.length, 6); n++) {
+            if (/^(?:summary|experience|education|projects|skills)$/i.test(lines[n].trim())) break;
+            const parts = lines[n].split(/(\s*[|•·]\s*)/);
+            lines[n] = parts
+              .map((part) => (part.trim().toLowerCase() === kind ? a.url : part))
+              .join("");
+          }
+          parts.text = lines.join("\n");
+        }
+      }
+      pages.push(parts);
     }
     if (pages.some((page) => !page.text)) throw Error("One or more pages have no text.");
     return {

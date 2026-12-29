@@ -4,6 +4,8 @@ export const empty = {
   email: "",
   phone: "",
   location: "",
+  linkedin: "",
+  github: "",
   link: "",
   summary: "",
   experience: "",
@@ -59,6 +61,8 @@ export const limits: Record<keyof Resume, number> = {
   email: 254,
   phone: 60,
   location: 200,
+  linkedin: 240,
+  github: 240,
   link: 500,
   summary: 2500,
   experience: 12000,
@@ -74,7 +78,11 @@ export function readResume(value: unknown): Resume | null {
   for (const field of fields) {
     const s =
       (value as Resume)[field] ??
-      (["certifications", "additional", "title", "achievements"].includes(field) ? "" : null);
+      (["certifications", "additional", "title", "achievements", "linkedin", "github"].includes(
+        field,
+      )
+        ? ""
+        : null);
     if (typeof s !== "string" || s.length > limits[field]) return null;
     data[field] = s.trim();
   }
@@ -194,7 +202,8 @@ function readHeader(lines: string[], cv: Resume) {
         !yearPattern.test(part) &&
         (/^location:/i.test(part) ||
           /^[\p{L}.' -]+,\s*[\p{L}.' -]+$/u.test(part) ||
-          (raw.includes("|") && !/engineer|analyst|manager|developer|designer|specialist/i.test(part)))
+          (raw.includes("|") &&
+            !/engineer|analyst|manager|developer|designer|specialist/i.test(part)))
       )
         cv.location = part.replace(/^location:\s*/i, "");
       else rest.push(part);
@@ -205,7 +214,9 @@ function readHeader(lines: string[], cv: Resume) {
 }
 function heading(line: string) {
   // Template authors often mark entire sections as optional.
-  const [key, ...body] = line.replace(/\s*[\[(]\s*(?:note:\s*)?optional\s*[\])]\s*$/i, "").split(":");
+  const [key, ...body] = line
+    .replace(/\s*[\[(]\s*(?:note:\s*)?optional\s*[\])]\s*$/i, "")
+    .split(":");
   const title = key.trim().toLowerCase().replace(/\s+/g, " ");
   const section = headings.find(([, re]) => re.test(title))?.[0];
   if (!section) return;
@@ -289,11 +300,11 @@ export function review(cv: Resume) {
     .map((s) => s.trim());
   const bullets = lines.filter((l) => bullet.test(l));
   const issues: string[] = [];
-  if (!cv.title.trim()) issues.push("Add a title with your role, focus and experience level.");
   if (!cv.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cv.email.trim()))
     issues.push("Add your name and a valid email address.");
   if (!cv.phone.trim()) issues.push("Consider adding a phone number.");
-  if (!cv.experience.trim() && !cv.projects.trim()) issues.push("Add a role, internship or project.");
+  if (!cv.experience.trim() && !cv.projects.trim())
+    issues.push("Add a role, internship or project.");
   if (cv.experience.trim() && !yearPattern.test(cv.experience))
     issues.push("Include dates and list recent roles first.");
   if (!cv.education.trim()) issues.push("Check whether you need an education section.");
@@ -311,6 +322,7 @@ export function review(cv: Resume) {
     issues.push("Shorten bullets longer than 35 words.");
   if (cv.summary.split(/\s+/).length > 55) issues.push("Keep the summary to two or three lines.");
   for (const k of fields)
-    if (cv[k].length > limits[k]) issues.unshift("Shorten " + k + " to " + limits[k] + " characters.");
+    if (cv[k].length > limits[k])
+      issues.unshift("Shorten " + k + " to " + limits[k] + " characters.");
   return issues;
 }

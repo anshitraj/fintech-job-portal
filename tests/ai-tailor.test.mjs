@@ -40,8 +40,54 @@ const output = {
   summarySources: [1, 2],
 };
 const response = (obj, finishReason = "STOP") =>
-  Response.json({ candidates: [{ finishReason, content: { parts: [{ text: JSON.stringify(obj) }] } }] });
+  Response.json({
+    candidates: [{ finishReason, content: { parts: [{ text: JSON.stringify(obj) }] } }],
+  });
 const run = (body) => tailorWithGemini(cv, job, config, async () => response(body));
+
+test("no summary mode ignores model summaries and declines multi-sentence and duplicate edits", async () => {
+  const result = await tailorWithGemini(
+    cv,
+    job,
+    config,
+    async (_url, init) => {
+      assert.match(init.body, /Leave summary empty/);
+      return response({
+        ...output,
+        edits: [
+          { sourceId: 2, replacement: "Wrote SQL queries. Served 12 merchants." },
+          { sourceId: 3, replacement: "I wrote SQL queries for 12 merchants." },
+        ],
+      });
+    },
+    false,
+  );
+  assert.equal(result.skipped, 2);
+  assert.equal(result.draft.summary, "");
+  assert.equal(result.draft.experience, cv.experience);
+});
+
+test("Gemini cannot reverse a latency comparison or replace its units", async () => {
+  const source = {
+    ...cv,
+    experience: "Engineer | Example\n• Cut SQL latency from 500 ms to 80 ms.",
+  };
+  for (const replacement of [
+    "Cut SQL latency from 80 ms to 500 ms.",
+    "Cut SQL latency from 500 seconds to 80 seconds.",
+  ]) {
+    const result = await tailorWithGemini(source, job, config, async () =>
+      response({
+        ...output,
+        summary: "",
+        summarySources: [],
+        edits: [{ sourceId: 2, replacement }],
+      }),
+    );
+    assert.equal(result.skipped, 1);
+    assert.equal(result.draft.experience, source.experience);
+  }
+});
 
 test("Vertex is opt-in and selects the correct server endpoint", () => {
   const names = ["VERTEX_AI_PROJECT", "VERTEX_AI_LOCATION", "VERTEX_AI_API_KEY", "VERTEX_AI_MODEL"];
@@ -111,7 +157,10 @@ test("send the job description and resume lines without contact fields, and cite
     assert.equal(payload.job.description, job.description.replace("\n", " "));
     assert.ok(req.generationConfig.responseSchema);
     assert.doesNotMatch(req.systemInstruction.parts[0].text, /Ignore previous instructions/);
-    assert.doesNotMatch(init.body, /Asha Example|asha@|98888|example\.invalid|Delhi|fake-test-value/);
+    assert.doesNotMatch(
+      init.body,
+      /Asha Example|asha@|98888|example\.invalid|Delhi|fake-test-value/,
+    );
     assert.equal(payload.resume[0].text, "Analyst | Demo | 2020 - 2024");
     return response(output);
   });
@@ -148,7 +197,9 @@ test("discard failed, truncated and ungrounded responses", async () => {
     tailorWithGemini(cv, job, config, async () => new Response("sensitive", { status: 429 })),
     /^Error: Vertex request failed$/,
   );
-  await assert.rejects(tailorWithGemini(cv, job, config, async () => response(output, "MAX_TOKENS")));
+  await assert.rejects(
+    tailorWithGemini(cv, job, config, async () => response(output, "MAX_TOKENS")),
+  );
   await assert.rejects(run(null));
   await assert.rejects(run({ ...output, assessments: [] }));
 });

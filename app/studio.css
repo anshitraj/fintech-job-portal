@@ -1,3 +1,118 @@
+.workPanel :is(.formatPick, .summaryPick) {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.workPanel :is(.formatPick, .summaryPick) legend {
+  font-weight: 600;
+  font-size: 15px;
+  padding: 0 0 10px;
+}
+.formatPick > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.formatTile {
+  text-align: left;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 12px;
+  background: #fff;
+}
+.formatTile b {
+  font-size: 18px;
+}
+.formatTile[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: #f5f8ff;
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.formatTile small,
+.summaryPick small {
+  display: block;
+  font:
+    400 12px/1.5 "DM Sans Variable",
+    sans-serif;
+  color: #505c70;
+  margin-top: 4px;
+}
+.summaryPick > div {
+  display: flex;
+  gap: 25px;
+  margin-bottom: 8px;
+}
+.workPanel .summaryPick label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workPanel .summaryPick input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--blue);
+  min-height: 0;
+}
+.workPanel .lineCoach {
+  background: #f5f8ff;
+  padding: 12px 14px;
+  border-radius: 7px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lineCoach summary {
+  font-weight: 600;
+  color: #1744a7;
+}
+.lineCoach > div {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #dfe6f6;
+}
+.workPanel .lineCoach :is(p, strong) {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 7px 0;
+}
+.workPanel .lineCoach textarea {
+  min-height: 90px;
+  margin-bottom: 6px;
+}
+.review .readinessList {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 4px;
+  font-size: 13px;
+}
+.readinessList .complete {
+  color: #0c7152;
+}
+.studioPreview .style-classic > :is(h2, span, small) {
+  text-align: center;
+}
+.studioPreview .paper:not(.style-technical) :is(h3, small) {
+  color: #15181c;
+}
+.studioPreview .style-projects h3 {
+  text-transform: none;
+  font-size: 18px;
+}
+.studioPreview .style-compact p {
+  font-size: 13px;
+  line-height: 1.32;
+}
+.studioPreview .style-compact {
+  gap: 7px;
+}
+.studioPreview :is(.style-classic, .style-projects) :is(h2, h3, p, small, span),
+.formatTile:is(.style-classic, .style-projects) b {
+  font-family: "Times New Roman", serif;
+}
 .workroom {
   background: #f5f6f8;
   padding: 38px 0 84px;

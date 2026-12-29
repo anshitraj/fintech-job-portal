@@ -16,8 +16,18 @@ export const banned =
 const weak = /^(?:I\b|Assisted\b|Helped\b|Responsible for|Worked on|Tasked with|Involved in)/i;
 export const personal =
   /\b(?:date of birth|D\.?O\.?B\.?|marital status|father['’]?s name|driving licen[cs]e|passport number|national id|aadhaar number)\s*[:=-]/i;
-const outcome =
-  /(?<![a-z0-9])\d|adopted|merged|published|deployed|released|eliminated|prevented|replaced|approved|launched|shipped|used by|went live|became the default|passed .+ audit|rolled out|resolved|won\b/i;
+export function quantified(line: string) {
+  // Exclude tool versions, years, protocol names, percentiles and HTTP codes on their own.
+  const text = line.replace(
+    /\b(?:p\d{2,3}|(?:19|20)\d{2}|(?:HTTP|status|error|version|Java|Python|React|Node\.?js|Go|TLS|OAuth)\s*\d+(?:\.\d+)*|[A-Z]+\d+)\b/gi,
+    " ",
+  );
+  return /(?:[$€£₹]\s*\d|\b\d[\d,.]*\s*(?:%|x\b|×|ms\b|s\b|[kmb]\b|[km]?\+|mb\b|gb\b|tb\b|[a-z]+s\b|per\b|million\b|thousand\b|lakh\b|crore\b|people\b|staff\b|to\s+\d)|\b(?:from|by|across|for|to|over|under|within|serving|handling|processed|built|added|wrote|migrated|trained|led|saved|removed|reviewed|tested|resolved|fixed|cut)\s+\d+\b)/i.test(
+    text,
+  );
+}
+export const outcome =
+  /adopted|merged|published|deployed|released|eliminated|prevented|replaced|approved|launched|shipped|used by|went live|became the default|passed .+ audit|rolled out|resolved|won\b/i;
 export const prompts = [
   "How many people, transactions or requests did this affect?",
   "What changed before and after the work?",
@@ -66,8 +76,6 @@ export function normalizeDates(text: string) {
 const escapeSkill = (s: string) => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
 export function audit(cv: Resume, targetSkills = "") {
   const issues = review(cv);
-  if (cv.title.trim() && cv.title.split("|").filter((s) => s.trim()).length < 3)
-    issues.push("Include your role, focus and level on the title line.");
   if (cv.summary.trim() && cv.summary.length > 330)
     issues.push("Keep the summary to two or three lines.");
   const all = sections.map((k) => cv[k]).join("\n");
@@ -77,7 +85,7 @@ export function audit(cv: Resume, targetSkills = "") {
     .map((s) => s.trim())
     .filter((s) => bullet.test(s))
     .map((s) => s.replace(bullet, ""));
-  const shown = bullets.filter((l) => outcome.test(l)).length;
+  const shown = bullets.filter((l) => quantified(l) || outcome.test(l)).length;
   const ratio = bullets.length ? shown / bullets.length : 0;
   if (bullets.length && ratio < 0.6)
     issues.push(
@@ -109,7 +117,9 @@ export function audit(cv: Resume, targetSkills = "") {
     .split("\n")
     .flatMap((s) => s.replace(/^[^:]{1,28}:\s*/, "").split(/[,;|]/))
     .map((s) => s.trim())
-    .filter((s) => s && !new RegExp("(?<![a-z0-9])" + escapeSkill(s) + "(?![a-z0-9])", "i").test(work));
+    .filter(
+      (s) => s && !new RegExp("(?<![a-z0-9])" + escapeSkill(s) + "(?![a-z0-9])", "i").test(work),
+    );
   if (missing.length)
     issues.push(
       "Check for evidence in your work or projects for " + missing.slice(0, 5).join(", ") + ".",
@@ -137,23 +147,28 @@ export function audit(cv: Resume, targetSkills = "") {
     if (newer < Number(next[2]) * 12 + months.indexOf(next[1]))
       issues.push("List the most recent role first.");
     if (next[4] && newer - (Number(next[4]) * 12 + months.indexOf(next[3])) > 7)
-      issues.push("Consider a brief explanation for the gap before " + last[1] + " " + last[2] + ".");
+      issues.push(
+        "Consider a brief explanation for the gap before " + last[1] + " " + last[2] + ".",
+      );
   }
   if (/\b\d{4}\s*[-–—]|(?:^|\D)\d{1,2}\/\d{4}/.test(cv.experience))
     issues.push("Use consistent dates such as Jan 2024 to Present.");
   const top = keywords([cv.title, cv.summary, ...bullets.slice(0, 2)].join(" "), 64);
   const priority = keywords(targetSkills, 16);
   if (priority.length && !priority.some((t) => top.includes(t)))
-    issues.push("Check whether the title or first two bullets demonstrate a priority from the job.");
+    issues.push(
+      "Check whether the title or first two bullets demonstrate a priority from the job.",
+    );
   return {
     bullets: bullets.length,
     shown,
     issues: [...new Set(issues)],
     questions: bullets
-      .filter((l) => !outcome.test(l) || weak.test(l))
+      .filter((l) => (!quantified(l) && !outcome.test(l)) || weak.test(l))
       .slice(0, 3)
       .map(
-        (l) => "What changed as a result of “" + l.slice(0, 90) + "”" + (l.length > 90 ? "…" : "") + "?",
+        (l) =>
+          "What changed as a result of “" + l.slice(0, 90) + "”" + (l.length > 90 ? "…" : "") + "?",
       ),
   };
 }

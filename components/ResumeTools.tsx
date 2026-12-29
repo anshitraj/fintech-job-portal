@@ -7,27 +7,45 @@ import { type Resume, type Section, labels, sections } from "../lib/resume";
 import type { Evidence } from "../lib/ai-tailor";
 import { type Cut, removeLines } from "../lib/rework";
 import type { SourceText } from "../lib/read-document";
-import { keywords } from "../lib/match";
+import { readiness } from "../lib/resume-check";
 
 export function Review({ cv, skills }: { cv: Resume; skills: string }) {
   const { issues, shown, bullets, questions } = audit(cv, skills);
-  const words = keywords(sections.map((k) => cv[k]).join(" "), 150);
-  const terms = keywords(skills, 64);
-  const found = terms.filter((t) => words.includes(t));
-  const missing = terms.filter((t) => !words.includes(t));
+  const { checks, score, found, missing, terms, coverage, notes } = readiness(cv, skills);
   return (
     <details className="review">
       <summary>
-        <span>Resume check</span>
+        <span>ATS readiness · {score}/100</span>
         <small>
-          {issues.length ? issues.length + (issues.length === 1 ? " tip" : " tips") : "Checks passed"}
-          {terms.length ? " · " + found.length + "/" + terms.length + " job keywords" : ""}
+          {issues.length
+            ? issues.length + (issues.length === 1 ? " tip" : " tips")
+            : "Checks passed"}
+          {coverage !== null ? " · " + coverage + "% job keyword overlap" : ""}
         </small>
         <ChevronDown size={16} />
       </summary>
+      <p>
+        {checks.filter(([, ok]) => ok).length} of {checks.length} engineering resume checks passed.
+        Each counts equally. Employers use their own criteria.
+      </p>
+      <ul className="readinessList">
+        {checks.map(([label, ok]) => (
+          <li key={label} className={ok ? "complete" : ""}>
+            {ok ? "✓ " : "○ "}
+            {label}
+          </li>
+        ))}
+      </ul>
+      {!!notes.length && (
+        <p>
+          {notes.filter((n) => n.measured).length} of {notes.length} bullets include a measure. Open
+          “Review bullets” beside a section to add verified results.
+        </p>
+      )}
       {!!bullets && (
         <p>
-          {shown} of {bullets} bullets mention a number or a recognizable outcome. Aim for at least 60%.
+          {shown} of {bullets} bullets mention a number or a recognizable outcome. Aim for at least
+          60%.
         </p>
       )}
       {issues.length > 0 ? (
@@ -52,7 +70,9 @@ export function Review({ cv, skills }: { cv: Resume; skills: string }) {
       <p>Check spelling, dates and every claim yourself. These checks are estimates.</p>
       {terms.length > 0 && (
         <>
-          <h4>ATS keyword overlap</h4>
+          <h4>
+            Job keyword overlap · {found.length}/{terms.length}
+          </h4>
           <div className="termList">
             {found.map((t) => (
               <span className="matchTerm" key={t}>
@@ -65,8 +85,8 @@ export function Review({ cv, skills }: { cv: Resume; skills: string }) {
             ))}
           </div>
           <p>
-            Checks show matches. Only include missing skills you can demonstrate. Employers use their own
-            criteria.
+            Checks show matches. Only include missing skills you can demonstrate. Employers use
+            their own criteria.
           </p>
         </>
       )}
@@ -100,8 +120,8 @@ export function Paste({
         </>
       ) : (
         <p>
-          Keep section headings and bullets on separate lines. The imported text will replace the editor
-          contents. You can undo this.
+          Keep section headings and bullets on separate lines. The imported text will replace the
+          editor contents. You can undo this.
         </p>
       )}
       <label>
@@ -150,8 +170,8 @@ export function Changes({
         <>
           <h3>What your resume shows</h3>
           <p>
-            Compare the employer’s words with the closest examples Gemini found in your resume. Check
-            that each example covers the requirement.
+            Compare the employer’s words with the closest examples Gemini found in your resume.
+            Check that each example covers the requirement.
           </p>
           <ul className="evidenceList">
             {evidence.map((item) => (
@@ -171,8 +191,8 @@ export function Changes({
           </ul>
           {!!skipped && (
             <p>
-              We left out {skipped} {skipped === 1 ? "suggestion" : "suggestions"} that didn’t pass our
-              checks.
+              We left out {skipped} {skipped === 1 ? "suggestion" : "suggestions"} that didn’t pass
+              our checks.
             </p>
           )}
           {changed.length > 0 && <h3>Proposed edits</h3>}
@@ -219,7 +239,9 @@ export function Changes({
           <button
             className="btn blue"
             disabled={!selected.length}
-            onClick={() => apply({ ...cv, ...Object.fromEntries(selected.map((k) => [k, draft[k]])) })}
+            onClick={() =>
+              apply({ ...cv, ...Object.fromEntries(selected.map((k) => [k, draft[k]])) })
+            }
           >
             Keep selected changes
           </button>
@@ -260,7 +282,9 @@ export function FitReview({
       {cuts.length > 0 ? (
         <>
           <strong>Suggested cuts</strong>
-          <p>Keep a bullet by unchecking it. The remaining text will be measured again before export.</p>
+          <p>
+            Keep a bullet by unchecking it. The remaining text will be measured again before export.
+          </p>
           <div className="cutList">
             {cuts.map((item, i) => (
               <label key={i} className="checkRow">
@@ -281,8 +305,8 @@ export function FitReview({
         </>
       ) : (
         <p>
-          Shorten the summary or older entries. Keep job titles, dates and the strongest results for this
-          role.
+          Shorten the summary or older entries. Keep job titles, dates and the strongest results for
+          this role.
         </p>
       )}
       <div className="toolLinks">
@@ -308,7 +332,7 @@ export function FitReview({
   );
 }
 
-export type Proof = { blob: Blob; pages: number; size: string };
+export type Proof = { blob: Blob; pages: number; fill: number; size: string };
 export function PdfPreview({
   proof,
   close,
@@ -375,6 +399,12 @@ export function PdfPreview({
             <Download size={16} /> Download PDF
           </button>
         </div>
+        {proof.pages === 1 && proof.fill > 0 && proof.fill < 78 && (
+          <p>
+            There’s room for more detail. Consider adding a project, an internship or a result you
+            can verify.
+          </p>
+        )}
         {status && <p role="status">{status}</p>}
         <canvas ref={canvas} hidden={!!status} aria-label={"Rendered resume page " + n} />
       </div>
