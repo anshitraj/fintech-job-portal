@@ -23,6 +23,7 @@ export default function Page() {
       <Results stats={stats} full />
       <section className="wrap breakdown">
         <h2>Who’s hiring</h2>
+        <a className="textLink" href="/companies">Compare companies and hiring scores →</a>
         <p>
           {count(stats.markets)} markets · {count(stats.paid)} listings with published annual pay
         </p>

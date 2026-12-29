@@ -16,6 +16,14 @@ Open [the local app](http://localhost:3000). To use a different port, run `npm r
 
 For a production build run `npm run build` followed by `npm start`. Use one long-running Node process with persistent writable storage for `.data/`. Back up the SQLite database and preserve your auth secret across restarts. Deploy behind HTTPS. The database, timers and email worker assume a single host. Stateless deployments require an external database and scheduler.
 
+## Company directory
+
+Browse `/companies` by company country, sector, YC stage, reported funding round or current hiring. A startup can have a profile without a listed opening. The hiring score is the sum of the fractions of open roles posted in the past 30 days (3 points), with annual salary (3), work arrangement (2), location (1) and employment type (1). The score is rounded once. An empty board has no score. This is an original measure of listing transparency and freshness.
+
+The reviewed catalog in `lib/startups.json` uses [YC directory](https://www.ycombinator.com/companies) records via [YC-OSS](https://github.com/yc-oss/api) and local PNG copies of company marks. Logos belong to the respective companies. YC batch and company maturity are separate from funding rounds. Only set a reported round together with an evidence URL. A reported round may be historical. Review the company's own site before adding a feed. Each feed uses a provider code and board slug. Leave it empty for profiles with no supported employer feed or a board already in `lib/sources.mjs`.
+
+Run `npm run sync` for live jobs. YC-hosted boards are used only when the employer directs candidates there. Each posting must also have a matching job page and application link. A rate limit pauses YC lookups. Failed checks on these new feeds remove their listings until a successful refresh. No job is imported from a company profile or hiring flag alone.
+
 ## Product
 
 - **Explore** at `/jobs`. Combine filters for title, skills, company, sector, location, work mode, job type, seniority, posting date, sponsorship and salary. Employer-provided annual salary ranges are preserved. Currency conversions use [ExchangeRate-API](https://www.exchangerate-api.com/) and are approximate.

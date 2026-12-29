@@ -1,4 +1,5 @@
-import { findJob } from "../../../../lib/catalog";
+import { hiringScore, profiles } from "../../../../lib/companies";
+import { findJob, hiringStats } from "../../../../lib/catalog";
 import { database } from "../../../../lib/database.mjs";
 import { clean } from "../../../../lib/normalize.mjs";
 import { sources, endpoint } from "../../../../lib/sources.mjs";
@@ -57,5 +58,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       }
     }
   }
-  return Response.json(job, { headers: { "Cache-Control": "no-store" } });
+  const profile = profiles.get(job.company);
+  const score = hiringScore(hiringStats(job.company)[0]);
+  return Response.json(
+    { ...job, hiringScore: score?.value, batch: profile?.batch, round: profile?.round },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

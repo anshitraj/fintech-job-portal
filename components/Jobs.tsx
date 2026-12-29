@@ -169,7 +169,9 @@ export function Detail({
   code: string;
   fx: PayRates;
 }) {
-  const [job, set] = useState<Job & { url: string; description: string }>();
+  const [job, set] = useState<
+    Job & { url: string; description: string; hiringScore?: number; batch?: string; round?: string }
+  >();
   const [error, fail] = useState("");
   const [sharing, share] = useState("");
   const [draft, prepare] = useState(startDraft);
@@ -204,9 +206,10 @@ export function Detail({
           <div className="companyLabel">
             <Mark job={job} />
             <a className="textLink" href={"/companies/" + encodeURIComponent(job.company)}>
-              {job.company} ↗
+              {job.company}
+              {job.hiringScore != null && " · Hiring score " + job.hiringScore.toFixed(1) + "/10"} ↗
             </a>{" "}
-            · {job.sector}
+            · {[job.sector, job.batch && "YC " + job.batch, job.round].filter(Boolean).join(" · ")}
           </div>
           <h2>{job.title}</h2>
           <Warning job={job} />

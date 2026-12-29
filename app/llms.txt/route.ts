@@ -10,6 +10,7 @@ export function GET() {
       "",
       "## Public pages",
       "",
+      "- [Company directory](" + origin + "/companies) — Explore fintech employers, YC batches, reported funding and hiring scores.",
       "- [Search jobs](" + origin + "/jobs) — Browse for free and apply on employer sites.",
       "- [How it works](" + origin + "/#faq) — Job sources, matching, currencies and applications.",
       "- [Plans](" + origin + "/pricing) — Paid resume and application tools.",

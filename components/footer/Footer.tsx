@@ -10,7 +10,7 @@ const groups = {
   "Find jobs": ["All jobs", "Remote jobs", "Hybrid jobs", "On-site jobs", "Internships"],
   "By sector": ["Banking", "Payments", "Crypto & Web3", "Insurance", "Investments"],
   "By location": ["India", "United States", "United Kingdom", "Singapore", "United Arab Emirates"],
-  Platform: ["About us", "How it works", "Pricing", "FAQs"],
+  Platform: ["About us", "Companies", "Live demo", "How it works", "Pricing", "FAQs"],
 };
 
 const information: Record<string, React.ReactNode> = {
@@ -69,7 +69,13 @@ function destination(title: string, label: string) {
   if (label === "Internships") return "/jobs?type=Internship";
   if (title === "Find jobs") return "/jobs?mode=" + label.split(" ")[0];
   return (
-    { "How it works": "/#how", Pricing: "/pricing", FAQs: "/#faq" } as Record<string, string>
+    {
+      Companies: "/companies",
+      "Live demo": "/#demo",
+      "How it works": "/#how",
+      Pricing: "/pricing",
+      FAQs: "/#faq",
+    } as Record<string, string>
   )[label];
 }
 

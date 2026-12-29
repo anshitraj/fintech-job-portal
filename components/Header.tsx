@@ -39,7 +39,7 @@ export function Header() {
         </a>
         <nav className={open ? "menu visible" : "menu"} aria-label="Main">
           <a href="/#how">How it works</a>
-          <a href="/#demo">Live demo</a>
+          <a href="/companies">Companies</a>
           <a href="/results">Results</a>
           <a href="/pricing">Pricing</a>
           <a href="/#faq">FAQ</a>

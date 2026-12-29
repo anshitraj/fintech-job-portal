@@ -7,6 +7,35 @@ const fields = columns + ",(SELECT first FROM seen WHERE seen.job=jobs.id) AS fi
 const active =
   "id NOT IN (SELECT job FROM blocked) AND checked > ? AND (expires IS NULL OR expires > ?)";
 const times = () => [Date.now() - maxAge, Date.now()];
+export type HiringStats = {
+  company: string;
+  domain: string;
+  sector: string;
+  total: number;
+  recent: number;
+  paid: number;
+  mode: number;
+  place: number;
+  contract: number;
+};
+export function hiringStats(company?: string): HiringStats[] {
+  const now = Date.now();
+  return database()
+    .prepare(
+      `SELECT company,domain,sector,count(*) total,
+    count(*) FILTER (WHERE posted BETWEEN ? AND ?) recent,
+    count(low) paid, count(nullif(mode,'')) mode, count(nullif(location,'')) place,
+    count(nullif(type,'')) contract
+    FROM jobs WHERE ${active} ${company ? "AND company = ?" : ""} GROUP BY company`,
+    )
+    .all(
+      now - 30 * 86400000,
+      now,
+      now - maxAge,
+      now,
+      ...(company ? [company] : []),
+    ) as HiringStats[];
+}
 export function report(): Report {
   const stats = database()
     .prepare(
@@ -32,6 +61,11 @@ export function list(preview = false): Job[] {
     .prepare(query)
     .all(...times())
     .map((row: Job) => ({ ...row })) as Job[];
+}
+export function companyRoles(name: string) {
+  return database()
+    .prepare(`SELECT ${fields} FROM jobs WHERE ${active} AND company=? ORDER BY posted DESC,id`)
+    .all(...times(), name) as Job[];
 }
 export function findJob(id: string) {
   return database()
