@@ -1,99 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { Modal } from "./Modal";
 import { audit } from "../lib/resume-playbook";
 import { type Resume, type Section, labels, sections } from "../lib/resume";
 import type { Evidence } from "../lib/ai-tailor";
 import { type Cut, removeLines } from "../lib/rework";
 import type { SourceText } from "../lib/read-document";
-import { readiness } from "../lib/resume-check";
-
-export function Review({ cv, skills }: { cv: Resume; skills: string }) {
-  const { issues, shown, bullets, questions } = audit(cv, skills);
-  const { checks, score, found, missing, terms, coverage, notes } = readiness(cv, skills);
-  return (
-    <details className="review">
-      <summary>
-        <span>ATS readiness · {score}/100</span>
-        <small>
-          {issues.length
-            ? issues.length + (issues.length === 1 ? " tip" : " tips")
-            : "Checks passed"}
-          {coverage !== null ? " · " + coverage + "% job keyword overlap" : ""}
-        </small>
-        <ChevronDown size={16} />
-      </summary>
-      <p>
-        {checks.filter(([, ok]) => ok).length} of {checks.length} engineering resume checks passed.
-        Each counts equally. Employers use their own criteria.
-      </p>
-      <ul className="readinessList">
-        {checks.map(([label, ok]) => (
-          <li key={label} className={ok ? "complete" : ""}>
-            {ok ? "✓ " : "○ "}
-            {label}
-          </li>
-        ))}
-      </ul>
-      {!!notes.length && (
-        <p>
-          {notes.filter((n) => n.measured).length} of {notes.length} bullets include a measure. Open
-          “Review bullets” beside a section to add verified results.
-        </p>
-      )}
-      {!!bullets && (
-        <p>
-          {shown} of {bullets} bullets mention a number or a recognizable outcome. Aim for at least
-          60%.
-        </p>
-      )}
-      {issues.length > 0 ? (
-        <ul>
-          {issues.map((x) => (
-            <li key={x}>{x}</li>
-          ))}
-        </ul>
-      ) : (
-        <p>Contact details, sections and bullets look complete. Review your dates and claims.</p>
-      )}
-      {questions.length > 0 && (
-        <>
-          <h4>Details worth adding</h4>
-          <ul>
-            {questions.map((q, i) => (
-              <li key={i}>{q}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      <p>Check spelling, dates and every claim yourself. These checks are estimates.</p>
-      {terms.length > 0 && (
-        <>
-          <h4>
-            Job keyword overlap · {found.length}/{terms.length}
-          </h4>
-          <div className="termList">
-            {found.map((t) => (
-              <span className="matchTerm" key={t}>
-                <Check size={13} />
-                {t}
-              </span>
-            ))}
-            {missing.map((t) => (
-              <span key={t}>{t}</span>
-            ))}
-          </div>
-          <p>
-            Checks show matches. Only include missing skills you can demonstrate. Employers use
-            their own criteria.
-          </p>
-        </>
-      )}
-    </details>
-  );
-}
-
+import { Review } from "./ResumeScores";
 export function Paste({
   source,
   close,
@@ -147,6 +61,8 @@ export function Paste({
 
 export function Changes({
   cv,
+  before,
+  job,
   draft,
   evidence,
   skipped,
@@ -154,6 +70,13 @@ export function Changes({
   close,
 }: {
   cv: Resume;
+  before: Resume;
+  job?: {
+    company: string;
+    title: string;
+    skills: string;
+    description?: string;
+  };
   draft: Resume;
   evidence?: Evidence[];
   skipped?: number;
@@ -163,9 +86,20 @@ export function Changes({
   const { questions } = audit(draft);
   const changed = (["title", ...sections] as const).filter((k) => cv[k].trim() !== draft[k]);
   const [selected, toggle] = useState<(Section | "title")[]>([...changed]);
+  const next = {
+    ...cv,
+    ...Object.fromEntries(selected.map((k) => [k, draft[k]])),
+  };
   return (
     <Modal title="Review changes" close={close} wide>
       <h2>Review changes</h2>
+      <Review before={before} cv={next} job={job} />
+      {before !== cv && (
+        <p>
+          The comparison includes your saved metric edits. Deselecting suggestions keeps those
+          edits.
+        </p>
+      )}
       {evidence && (
         <>
           <h3>What your resume shows</h3>
@@ -236,13 +170,7 @@ export function Changes({
       ))}
       <div className="toolLinks">
         {changed.length > 0 && (
-          <button
-            className="btn blue"
-            disabled={!selected.length}
-            onClick={() =>
-              apply({ ...cv, ...Object.fromEntries(selected.map((k) => [k, draft[k]])) })
-            }
-          >
+          <button className="btn blue" disabled={!selected.length} onClick={() => apply(next)}>
             Keep selected changes
           </button>
         )}

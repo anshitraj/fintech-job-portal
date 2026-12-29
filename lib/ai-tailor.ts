@@ -1,4 +1,5 @@
 import { multipleSentences, samePoint } from "./resume-check.ts";
+import { supportedConcepts } from "./resume-match.ts";
 import { banned, personal } from "./resume-playbook.ts";
 import { bullet, sections, readResume, type Resume, type Section } from "./resume.ts";
 import type { Job } from "./types.ts";
@@ -125,7 +126,7 @@ function consistent(text: string, source: string, exactMetrics: boolean) {
   const words = new Set(source.toLowerCase().split(/\W+/));
   if (claims.some((term) => !words.has(term))) return false;
   const tools = new Set(technology(source));
-  return technology(text).every((t) => tools.has(t));
+  return technology(text).every((t) => tools.has(t)) && supportedConcepts(source, text);
 }
 
 function reviewOutput(raw: unknown, cv: Resume, postings: Posting[], lines: Line[]) {

@@ -592,3 +592,61 @@
 .modal .toolLinks .btn + .btn {
   margin-left: 0;
 }
+
+.resumeScores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin: 2px 0 10px;
+  color: #505c70;
+  font-size: 13px;
+  font-weight: 500;
+}
+.resumeScores strong {
+  display: block;
+  font-size: 21px;
+  color: #122445;
+  font-variant-numeric: tabular-nums;
+}
+.resumeScores strong small {
+  color: #52637a;
+  font-weight: 450;
+}
+.review {
+  overflow-wrap: anywhere;
+}
+.review .matchEvidence {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.review .matchEvidence summary span {
+  font-size: 13px;
+  font-weight: 500;
+}
+.review .matchEvidence summary small {
+  color: #505c70;
+}
+.modal .metricQuestions {
+  max-height: 43dvh;
+  overflow: auto;
+  padding-right: 10px;
+  margin: 16px 0;
+}
+.modal .metricQuestions label {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+.metricQuestions small {
+  color: #1744a7;
+  font-weight: 600;
+}
+.modal .metricQuestions textarea {
+  width: 100%;
+  font-size: 14px;
+  min-height: 84px;
+}
+.modal .metricQuestions strong {
+  font-size: 14px;
+}

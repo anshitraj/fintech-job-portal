@@ -1,4 +1,5 @@
-import { bullet, sections, type Resume } from "./resume.ts";
+import { bullet, sections, limits, type Resume } from "./resume.ts";
+import { jobMatch, type Posting } from "./resume-match.ts";
 import { profileType, separateContacts } from "./resume-design.ts";
 import { quantified, banned, outcome } from "./resume-playbook.ts";
 import { keywords } from "./match.ts";
@@ -16,7 +17,14 @@ export function samePoint(a: string, b: string) {
   const set = new Set(y);
   return new Set(x.filter((w) => set.has(w))).size / Math.max(new Set(x).size, set.size) >= 0.82;
 }
-function question(line: string) {
+export function question(line: string) {
+  if (/\b(?:find|locate|diagnos\w*|trac\w*|investigat\w*|debug\w*|detect\w*|identify|pinpoint)\b/i.test(line) &&
+      /mismatch|failure|failed|incident|error|bug|issue|discrepanc|outage/i.test(line))
+    return "How long did it take to find the problem before and after your change?";
+  if (/\b(?:mentor\w*|train(?:ed|ing)|workshops?|onboard\w*)\b/i.test(line))
+    return "How many people took part, and what could they do afterward?";
+  if (/\b(?:automat\w*|manual|streamlin\w*)\b/i.test(line))
+    return "How much manual work did this save per run or per week?";
   if (/latency|speed|faster|load time|performance|query|queries|slow|cache/i.test(line))
     return "What were the before and after timings, measured under the same load?";
   if (/fail|outage|bug|incident|error|alert|reliab|retry/i.test(line))
@@ -118,4 +126,74 @@ export function readiness(input: Resume, target: string) {
     score: Math.round((100 * earned) / checks.length),
     coverage: terms.length ? Math.round((100 * found.length) / terms.length) : null,
   };
+}
+
+export function resumeScores(cv: Resume, job: Posting) {
+  const ats = readiness(cv, job.skills);
+  const match = jobMatch(cv, job);
+  const lines = ats.notes;
+  const measured = lines.filter((n) => n.measured && !n.repeated).length;
+  const outcomes = lines.filter((n) => !n.measured && !n.repeated && outcome.test(n.text)).length;
+  const impact = lines.length ? Math.round((100 * (measured + outcomes)) / lines.length) : null;
+  const tests = [
+    ["Distinct contributions", lines.filter((n) => !n.repeated).length],
+    ["Plain language", lines.filter((n) => !banned.test(n.text)).length],
+    ["One sentence", lines.filter((n) => !multipleSentences(n.text)).length],
+    ["28 words or fewer", lines.filter((n) => n.text.split(/\s+/).length <= 28).length],
+    ["Varied openings", new Set(lines.map((n) => n.text.split(/\s+/)[0].toLowerCase())).size],
+  ] as const;
+  const writing = lines.length
+    ? Math.round((100 * tests.reduce((sum, [, n]) => sum + n, 0)) / (tests.length * lines.length))
+    : null;
+  return {
+    ats,
+    match,
+    measured,
+    outcomes,
+    tests,
+    values: {
+      "ATS readiness": ats.score,
+      "Job match": match.score,
+      Impact: impact,
+      "Writing quality": writing,
+    },
+  };
+}
+
+export function metricPrompts(cv: Resume) {
+  return checkLines(cv)
+    .filter((n) => !n.measured)
+    .map((n) => ({
+      ...n,
+      key: n.section + "-" + n.index,
+      question: question(n.text),
+    }));
+}
+
+// Only explicit edits to existing lines are accepted. Preserve section order and bullet markers.
+export function applyMetrics(cv: Resume, answers: Record<string, string>) {
+  const next = { ...cv };
+  for (const item of metricPrompts(cv)) {
+    const value = answers[item.key]?.trim();
+    if (!value || value === item.text) continue;
+    const line = value.replace(bullet, "").trim();
+    if (!line || /[\r\n]/.test(line) || !/[\p{L}]{2,}\s+.+/u.test(line))
+      throw new Error("Enter a full bullet on one line, or leave it blank to keep the original.");
+    const lines = next[item.section].split("\n");
+    lines[item.index] = lines[item.index].replace(
+      /^(\s*[•●▪◦‣∙·*–—\-]\s+).*$/u,
+      (_, prefix: string) => prefix + line,
+    );
+    next[item.section] = lines.join("\n");
+  }
+  for (const section of ["experience", "projects", "achievements"] as const)
+    if (next[section].length > limits[section])
+      throw new Error(
+        "Shorten " +
+          section +
+          " by " +
+          (next[section].length - limits[section]) +
+          " characters before continuing.",
+      );
+  return next;
 }

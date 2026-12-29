@@ -27,6 +27,7 @@ export default async function Page({
           ? {
               id: job.id,
               title: job.title,
+              description: job.description,
               skills: job.skills.replace(/\bgo\b/gi, "golang"),
               url: job.url,
               company: job.company,

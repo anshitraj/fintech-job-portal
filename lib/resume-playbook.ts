@@ -22,6 +22,10 @@ export function quantified(line: string) {
     /\b(?:p\d{2,3}|(?:19|20)\d{2}|(?:HTTP|status|error|version|Java|Python|React|Node\.?js|Go|TLS|OAuth)\s*\d+(?:\.\d+)*|[A-Z]+\d+)\b/gi,
     " ",
   );
+  // Counts can include modifiers, as in “14 settlement workers” or “3 recurring payout failures”.
+  if (
+    /\b\d[\d,]*\s+(?:[\p{L}-]+\s+){1,3}(?:accounts|alerts|users|workers|customers|transactions|failures|incidents|services|requests|transfers|tests|teams|merchants|reports|jobs|records|payments|queries|workflows|events|issues|projects|hours|days|minutes)\b/iu.test(text)
+  ) return true;
   return /(?:[$€£₹]\s*\d|\b\d[\d,.]*\s*(?:%|x\b|×|ms\b|s\b|[kmb]\b|[km]?\+|mb\b|gb\b|tb\b|[a-z]+s\b|per\b|million\b|thousand\b|lakh\b|crore\b|people\b|staff\b|to\s+\d)|\b(?:from|by|across|for|to|over|under|within|serving|handling|processed|built|added|wrote|migrated|trained|led|saved|removed|reviewed|tested|resolved|fixed|cut)\s+\d+\b)/i.test(
     text,
   );

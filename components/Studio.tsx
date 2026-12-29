@@ -1,5 +1,7 @@
 "use client";
 import { BulletCoach } from "./BulletCoach";
+import { Review, MetricReview } from "./ResumeScores";
+import { metricPrompts } from "../lib/resume-check";
 import {
   allLinks,
   formats,
@@ -33,16 +35,15 @@ import {
   labels,
   limits,
 } from "../lib/resume";
-import {
-  Review,
-  Changes,
-  PdfPreview,
-  Paste,
-  FitReview,
-  type Proof,
-  type Overflow,
-} from "./ResumeTools";
-type Target = { title: string; company: string; skills: string; url: string; id: string };
+import { Changes, PdfPreview, Paste, FitReview, type Proof, type Overflow } from "./ResumeTools";
+type Target = {
+  title: string;
+  company: string;
+  skills: string;
+  description: string;
+  url: string;
+  id: string;
+};
 const hints: Resume = {
   name: "Full name",
   title: "Professional title · Optional",
@@ -129,8 +130,14 @@ export function Studio({
     sessionStorage.setItem(lookKey, JSON.stringify({ format: next, summary }));
   }
   const [paste, pasting] = useState<SourceText>();
-  const [draft, propose] = useState<{ draft: Resume; evidence?: Evidence[]; skipped?: number }>();
+  const [draft, propose] = useState<{
+    draft: Resume;
+    evidence?: Evidence[];
+    skipped?: number;
+  }>();
   const [confirmAI, askAI] = useState(false);
+  const [metrics, askMetrics] = useState(false);
+  const [before, setBefore] = useState<Resume>();
   const [generating, setGenerating] = useState(false);
   const [overflow, reviewFit] = useState<Overflow>();
   const [proof, preview] = useState<Proof>();
@@ -176,6 +183,20 @@ export function Studio({
     propose(undefined);
     reviewFit(undefined);
   }
+  function startTailoring() {
+    setBefore(undefined);
+    if (metricPrompts(cv).length) askMetrics(true);
+    else continueTailoring(cv);
+  }
+  function continueTailoring(value: Resume) {
+    askMetrics(false);
+    if (value !== cv) {
+      setBefore(visible);
+      replace(value);
+    }
+    if (ai) askAI(true);
+    else generate("tailor", value, pages, value !== cv);
+  }
   function parse(text: string) {
     const imported = separateContacts(importText(text));
     replace(imported);
@@ -209,6 +230,7 @@ export function Studio({
     action: "pdf" | "tailor" | "tailor-ai" | "auto" | "preview",
     value = cv,
     target = pages,
+    savedMetrics = false,
   ) {
     if (!value.name.trim() || !/^\S+@[^\s@]+\.[^\s@]+$/.test(value.email.trim()))
       return notice("Check the name and email address first.");
@@ -242,6 +264,10 @@ export function Studio({
       }
       if (action === "tailor" || action === "tailor-ai") {
         const data = await response.json();
+        if (data.unchanged && savedMetrics) {
+          propose({ draft: includeSummary ? value : { ...value, summary: "" } });
+          return;
+        }
         if (data.unchanged)
           return notice(
             "Your current skills and bullet order already fit this role. No rework used.",
@@ -533,7 +559,10 @@ export function Studio({
                             limit(Number(e.target.value));
                             sessionStorage.setItem(
                               "resumePrefs:" + id,
-                              JSON.stringify({ level, pages: Number(e.target.value) }),
+                              JSON.stringify({
+                                level,
+                                pages: Number(e.target.value),
+                              }),
                             );
                             stage("");
                           }}
@@ -676,7 +705,12 @@ export function Studio({
                                 type="button"
                                 className="textLink"
                                 disabled={busy}
-                                onClick={() => replace({ ...cv, skills: groupSkills(cv.skills) })}
+                                onClick={() =>
+                                  replace({
+                                    ...cv,
+                                    skills: groupSkills(cv.skills),
+                                  })
+                                }
                               >
                                 Group skills
                               </button>
@@ -748,7 +782,7 @@ export function Studio({
                           : "Basic tailoring prioritizes existing skills and achievements"
                       }
                       disabled={!left || busy}
-                      onClick={() => (ai ? askAI(true) : generate("tailor"))}
+                      onClick={startTailoring}
                     >
                       <Wand2 size={16} />
                       {ai ? "Tailor with AI" : "Tailor to job"} · {left} left
@@ -765,10 +799,7 @@ export function Studio({
                     <Download size={16} /> Download PDF
                   </button>
                 </div>
-                <Review
-                  cv={visible}
-                  skills={[job?.skills, ...targets.map((t) => t.skills)].join(" ")}
-                />
+                <Review cv={visible} job={job} />
                 <div className="draftStats">
                   <span>
                     {length} words · {pages === 1 ? "One-page target" : "Two pages max"}
@@ -818,12 +849,23 @@ export function Studio({
           add={(text) => {
             const field =
               entry === "Project" ? "projects" : entry === "Education" ? "education" : "experience";
-            replace({ ...cv, [field]: [cv[field].trim(), text].filter(Boolean).join("\n") });
+            replace({
+              ...cv,
+              [field]: [cv[field].trim(), text].filter(Boolean).join("\n"),
+            });
             openEntry(undefined);
           }}
         />
       )}
       {paste && <Paste source={paste} close={() => pasting(undefined)} add={parse} />}
+      {metrics && job && (
+        <MetricReview
+          cv={cv}
+          job={job}
+          close={() => askMetrics(false)}
+          proceed={continueTailoring}
+        />
+      )}
       {confirmAI && job && (
         <Modal title="Tailor with Gemini" close={() => askAI(false)}>
           <h2>Tailor with Gemini</h2>
@@ -854,7 +896,7 @@ export function Studio({
               className="btn plain"
               onClick={() => {
                 askAI(false);
-                generate("tailor");
+                generate("tailor", cv, pages, !!before);
               }}
             >
               Use basic tailoring
@@ -865,6 +907,8 @@ export function Studio({
       {draft && (
         <Changes
           cv={visible}
+          before={before ?? visible}
+          job={job}
           {...draft}
           apply={(value) => {
             if (!master) markMaster(cv);

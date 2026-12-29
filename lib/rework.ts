@@ -1,16 +1,23 @@
 import { bullet, type Resume } from "./resume.ts";
 import { keywords } from "./match.ts";
+import { priorityFor } from "./resume-match.ts";
 import type { Job } from "./types";
-type Target = Pick<Job, "title" | "skills" | "sector">;
+type Target = Pick<Job, "title" | "skills" | "sector"> & {
+  description?: string;
+};
 
 // Only promote text supplied by the applicant. Employer keywords never become claims.
 function relevance(job?: Target) {
   const priority = job ? keywords([job.title, job.skills, job.sector].join(" "), 64) : [];
+  const weight = job && priorityFor(job);
   return (text: string) =>
-    keywords(text, 64).reduce((n, t) => {
-      const i = priority.indexOf(t);
-      return n + (i === -1 ? 0 : Math.max(8, 25 - i));
-    }, 0);
+    keywords(text, 64).reduce(
+      (n, t) => {
+        const i = priority.indexOf(t);
+        return n + (i === -1 ? 0 : Math.max(8, 25 - i));
+      },
+      weight ? 25 * weight(text) : 0,
+    );
 }
 
 function impact(line: string) {
@@ -101,10 +108,21 @@ export function rework(cv: Resume, job: Target, clean = true) {
       " ";
   }
   const title = parts.join("|");
-  return { ...cv, title, skills, experience: reorder(cv.experience), projects: reorder(cv.projects) };
+  return {
+    ...cv,
+    title,
+    skills,
+    experience: reorder(cv.experience),
+    projects: reorder(cv.projects),
+  };
 }
 
-export type Cut = { key: "experience" | "projects"; index: number; line: string; role: string };
+export type Cut = {
+  key: "experience" | "projects";
+  index: number;
+  line: string;
+  role: string;
+};
 export function candidates(cv: Resume, job?: Target) {
   const score = relevance(job);
   const choices: (Cut & { weight: number })[] = [];
@@ -125,7 +143,8 @@ export function candidates(cv: Resume, job?: Target) {
       local.sort((a, b) => b.weight - a.weight);
       // Leave at least one achievement for each role, even if nothing matches.
       for (const entry of local.slice(1)) {
-        if (!/\b(?:19|20)\d{2}\b/.test(entry.line) && !entry.line.endsWith(":")) choices.push(entry);
+        if (!/\b(?:19|20)\d{2}\b/.test(entry.line) && !entry.line.endsWith(":"))
+          choices.push(entry);
       }
     }
   }
