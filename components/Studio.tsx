@@ -645,7 +645,7 @@ export function Studio({
                       </div>
                       <small>
                         {includeSummary
-                          ? "Write two short lines about your work. Leave the field empty to omit it."
+                          ? "Tailoring can suggest a short summary from your work. Review it before export."
                           : cv.summary
                             ? "Your draft is kept in this tab and left out of the export."
                             : "The resume starts with your first section."}

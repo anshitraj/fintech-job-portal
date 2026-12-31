@@ -1,7 +1,7 @@
 import { bullet, sections, limits, type Resume } from "./resume.ts";
 import { jobMatch, type Posting } from "./resume-match.ts";
 import { profileType, separateContacts } from "./resume-design.ts";
-import { quantified, banned, outcome } from "./resume-playbook.ts";
+import { quantified, banned, hasOutcome } from "./resume-playbook.ts";
 import { keywords } from "./match.ts";
 
 export function bulletSentences(text: string) {
@@ -82,7 +82,7 @@ export function checkLines(cv: Resume) {
         notes.push("This may wrap in the PDF. Keep the result and trim background details first.");
       const filler = text.match(banned)?.[0];
       if (filler) notes.push("Replace “" + filler + "” with what you actually did.");
-      if (!measured) notes.push(question(text));
+      if (!measured && !hasOutcome(text)) notes.push(question(text));
       verbs.add(verb);
       seen.add(key);
       if (text.split(/\s+/).length >= 6) previous.push(text);
@@ -113,7 +113,9 @@ export function readiness(input: Resume, target: string) {
     [
       "Specific results in 60% of bullets",
       !!notes.length &&
-        notes.filter((n) => n.measured || outcome.test(n.text)).length / notes.length >= 0.6,
+        notes.filter((n) => !n.repeated && (n.measured || hasOutcome(n.text))).length /
+          notes.length >=
+          0.6,
     ],
     [
       "Plain language",
@@ -143,7 +145,7 @@ export function resumeScores(cv: Resume, job: Posting) {
   const match = jobMatch(cv, job);
   const lines = ats.notes;
   const measured = lines.filter((n) => n.measured && !n.repeated).length;
-  const outcomes = lines.filter((n) => !n.measured && !n.repeated && outcome.test(n.text)).length;
+  const outcomes = lines.filter((n) => !n.measured && !n.repeated && hasOutcome(n.text)).length;
   const impact = lines.length ? Math.round((100 * (measured + outcomes)) / lines.length) : null;
   const tests = [
     ["Distinct contributions", lines.filter((n) => !n.repeated).length],

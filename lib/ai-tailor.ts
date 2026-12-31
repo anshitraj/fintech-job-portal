@@ -16,7 +16,8 @@ const instructions = [
   "Suggest up to eight concise rewrites of editable resume lines to highlight relevant demonstrated work. Use one sourceId per edit, no bullet symbol, one line, the applicant's language and active verbs. Preserve exact metrics, scope, tense, seniority, attribution and meaning. Keep deliverables and quantities literal, including singular versus plural. A report is not necessarily a dashboard. Do not merge lines or claim a qualification based on the posting. Only rewrite where the wording improves the match.",
   "Use the main posting first, then priorities shared with any comparison postings. Quote each requirement from a single description. Never mix the applicant's projects or roles.",
   "Lead each bullet with a plain action verb. Use one sentence per bullet, ideally one printed line (about 85 characters). Trim background before results. Keep exact metrics, baselines, tools and attribution even if the sentence wraps. Combine an action and its reported outcome only when supported by the source, without implying causation. Give each bullet a distinct contribution. Vary opening verbs without changing ownership or using inflated synonyms. Keep nonnumeric outcomes when there are no metrics. Never guess scale. Avoid filler such as results-driven, innovative, passionate, robust, seamless, spearheaded and leveraged.",
-  "Optionally propose a short professional summary (two or three lines, under 50 words) specific to the role using only facts directly supported by up to four resume line IDs in summarySources. Otherwise return an empty summary and empty summarySources.",
+  "Prioritize relevant, vague or multi-sentence bullets. Put the measured change next to what changed, then explain how. For scale alone attach it to the system that handled the load. Preserve before/after order, units, qualifiers and tools. Copy any computed percentage literally. Never compute a new number, convert a goal into a result or upgrade a contributor to an owner. Use contributed to for shared work. Remove filler instead of adding adjectives or new claims. When in doubt leave the line unchanged.",
+  "Optionally propose a professional summary in one or two sentences under 40 words using only facts directly supported by up to four resume line IDs in summarySources. Cite the applicant's actual role and one relevant work example. Use the original nouns, tools and scope. Use tenure only when explicitly stated. No wishes, job description keywords without evidence or target employer. Otherwise return an empty summary and empty summarySources.",
   "No new skills, employers, job titles, ownership, numbers or assumptions. Do not include contact details or links. Do not make promises or describe the applicant as qualified unless their evidence supports it.",
 ].join("\n");
 const string = { type: "STRING" },
@@ -91,12 +92,71 @@ const numbers = (s: string): string[] =>
       /[$€£₹]?\d+(?:[.,]\d+)*(?:%|\s*(?:milliseconds?|ms|seconds?|secs?|s|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|requests?|accounts?|merchants?|customers?|users?|transactions?|payments?|million|billion|thousand|lakh|crore|[kmbx])\b)?/gi,
     ) ?? []
   ).map((n) => n.toLowerCase().replace(/\s+/g, ""));
-const technology = (s: string) =>
+const technology = (s: string): string[] =>
   s
     .toLowerCase()
     .match(
       /\b(?:sql|python|java|r|cfa|frm|mba|ca|react|excel|typescript|tableau|power bi|docker|kubernetes|aws|gcp|azure|swift|rust|scala|golang|spark|salesforce|kyc|aml|solidity|blockchain|javascript|pandas|kotlin|ruby|elixir|php|postgres(?:ql)?|dbt|redis|kafka|snowflake|go|node\.js|next\.js|angular|vue|graphql|git|jira|django|flask|fastapi|terraform|databricks|airflow|bigquery|mysql|mongodb|numpy|hadoop|splunk|figma|vercel|solana|ethereum|bitcoin)\b/g,
     ) ?? [];
+// Allow connective words and specific changes of phrasing, not new proper
+// names, product names, outcomes or credentials outside a dictionary of tools.
+const connectors = new Set(
+  "a an the and or for of from in on using to with by as at across through per into that which including experience work working".split(
+    " ",
+  ),
+);
+const equivalents = [
+  "cut reduced lowered reducing cutting lowering",
+  "increased raised increasing raising",
+  "contributed contributing helped assisted supported",
+  "built building",
+  "created creating",
+  "developed developing",
+  "designed designing",
+  "implemented implementing",
+  "wrote writing",
+  "managed managing",
+  "reviewed reviewing",
+  "led leading",
+  "handled handling handles",
+  "processed processing processes",
+  "served serving serves",
+  "automated automating",
+  "deployed deploying",
+  "tested testing",
+  "monitored monitoring",
+  "analyzed analyzing",
+  "used using",
+  "added adding",
+  "maintained maintaining",
+].map((group) => new Set(group.split(" ")));
+const wordsIn = (text: string) => text.toLowerCase().match(/[\p{L}]+/gu) ?? [];
+function groundedLanguage(text: string, source: string, bulletEdit: boolean) {
+  const words = new Set(wordsIn(source));
+  if (/\bworked (?:on|with)\b/i.test(source)) words.add("contributed");
+  for (const group of equivalents) {
+    if ([...group].some((word) => words.has(word))) for (const word of group) words.add(word);
+  }
+  if (wordsIn(text).some((word) => !words.has(word) && !connectors.has(word))) return false;
+  const shared =
+    /\b(?:helped|assisted|supported|contributed|collaborated|co[- ]\w+|worked (?:on|with))\b/i;
+  if (bulletEdit && shared.test(source) && !shared.test(text)) return false;
+  if (
+    /\bfrom\s+[$£€₹]?\d.+\bto\s+[$£€₹]?\d/i.test(source) &&
+    /\bto\s+[$£€₹]?\d.+\bfrom\s+[$£€₹]?\d/i.test(text)
+  )
+    return false;
+  const unconfirmed =
+    /\b(?:never|didn't|not|without|planned|proposed|targeted|expected|would|could|hoped|aimed|potentially|projected)\b/i;
+  if (unconfirmed.test(source)) return false;
+  const qualifiers =
+    /\b(?:up to|at least|at most|nearly|over|under|about|around|approximately|roughly|estimated|more than|less than|fewer than|almost|per (?:day|week|month|year|hour|minute|second))\b/gi;
+  if (bulletEdit || /\d/.test(text)) {
+    const facts = (value: string) => (value.toLowerCase().match(qualifiers) ?? []).join("|");
+    if (facts(text) !== facts(source)) return false;
+  }
+  return true;
+}
 // These checks catch common factual drift. The applicant still reviews every edit.
 function consistent(text: string, source: string, exactMetrics: boolean) {
   if (
@@ -114,7 +174,7 @@ function consistent(text: string, source: string, exactMetrics: boolean) {
   for (const n of after) {
     const pos = before.indexOf(n);
     if (pos === -1) return false;
-    before.splice(pos, 1);
+    before.splice(0, pos + 1);
   }
   // A related deliverable is not interchangeable with the applicant's work.
   const claims =
@@ -126,7 +186,14 @@ function consistent(text: string, source: string, exactMetrics: boolean) {
   const words = new Set(source.toLowerCase().split(/\W+/));
   if (claims.some((term) => !words.has(term))) return false;
   const tools = new Set(technology(source));
-  return technology(text).every((t) => tools.has(t)) && supportedConcepts(source, text);
+  return (
+    technology(text).every((t) => tools.has(t)) &&
+    supportedConcepts(source, text) &&
+    (!exactMetrics ||
+      (technology(source).every((t) => technology(text).includes(t)) &&
+        supportedConcepts(text, source))) &&
+    groundedLanguage(text, source, exactMetrics)
+  );
 }
 
 function reviewOutput(raw: unknown, cv: Resume, postings: Posting[], lines: Line[]) {
@@ -204,7 +271,10 @@ function reviewOutput(raw: unknown, cv: Resume, postings: Posting[], lines: Line
       refs.length &&
       refs.every(Boolean) &&
       summary.length <= 330 &&
-      summary.split(/\s+/).length < 50 &&
+      summary.split(/\s+/).length < 40 &&
+      refs.some((l) => l?.editable) &&
+      (!numbers(summary).length ||
+        refs.some((l) => l && numbers(l.text).join("|") === numbers(summary).join("|"))) &&
       consistent(summary, refs.map((l) => l?.text).join(" "), false)
     )
       draft.summary = summary;

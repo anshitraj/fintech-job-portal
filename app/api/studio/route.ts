@@ -57,7 +57,10 @@ export async function POST(req: Request) {
       let result;
       try {
         result = await tailorWithGemini(cv, job, config, fetch, includeSummary);
-        const ordered = readResume(rework(result.draft, job, false));
+        const proposed = rework(result.draft, job, true, includeSummary);
+        if (includeSummary && result.draft.summary !== cv.summary)
+          proposed.summary = result.draft.summary;
+        const ordered = readResume(proposed);
         if (ordered) result.draft = ordered;
       } catch {
         finish(false);
@@ -73,7 +76,7 @@ export async function POST(req: Request) {
         { headers: { "Cache-Control": "private, no-store" } },
       );
     }
-    const draft = readResume(rework(cv, job));
+    const draft = readResume(rework(cv, job, true, includeSummary));
     if (!draft) return fail("Shorten the summary or skills before tailoring.", 400);
     if (JSON.stringify(cv) === JSON.stringify(draft)) return Response.json({ unchanged: true });
     if (!consume(user.id, plan.tier))

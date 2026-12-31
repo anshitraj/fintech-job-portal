@@ -773,6 +773,32 @@
 .assistQuestion summary {
   cursor: pointer;
 }
+.assistChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.modal .assistChoices label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  border: 1px solid #d0d8e5;
+  padding: 10px 14px;
+  border-radius: 7px;
+  margin: 0;
+}
+.modal .assistChoices label:has(:checked) {
+  color: #1443a1;
+  background: #f2f6ff;
+  border-color: #2661de;
+}
+.modal .assistChoices input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #2661de;
+  margin: 0;
+}
 .assistNav > span {
   font-weight: 600;
   color: #0b7852;

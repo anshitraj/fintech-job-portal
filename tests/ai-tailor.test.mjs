@@ -75,6 +75,9 @@ test("Gemini cannot reverse a latency comparison or replace its units", async ()
   for (const replacement of [
     "Cut SQL latency from 80 ms to 500 ms.",
     "Cut SQL latency from 500 seconds to 80 seconds.",
+    "Cut SQL latency to 500 ms from 80 ms.",
+    "Increased SQL latency from 500 ms to 80 ms.",
+    "Cut latency from 500 ms to 80 ms.",
   ]) {
     const result = await tailorWithGemini(source, job, config, async () =>
       response({
@@ -87,6 +90,36 @@ test("Gemini cannot reverse a latency comparison or replace its units", async ()
     assert.equal(result.skipped, 1);
     assert.equal(result.draft.experience, source.experience);
   }
+});
+
+test("shared work stays shared and novel claims, products or titles are rejected", async () => {
+  const sample = {
+    ...cv,
+    experience: "Engineer | Example\n• Helped build SQL checks for about 50 merchants.",
+  };
+  const result = await tailorWithGemini(sample, job, config, async (_url, init) => {
+    assert.match(init.body, /Never compute a new number/);
+    return response({
+      ...output,
+      summary: "Senior engineer at Example.",
+      summarySources: [1, 2],
+      edits: [
+        { sourceId: 2, replacement: "Led SQL checks for about 50 merchants." },
+        { sourceId: 2, replacement: "Contributed to SQL checks for 50 merchants." },
+        {
+          sourceId: 2,
+          replacement: "Contributed to SQL checks in DynamoDB for about 50 merchants.",
+        },
+        { sourceId: 2, replacement: "Contributed to SQL checks for about 50 merchants." },
+      ],
+    });
+  });
+  assert.equal(result.skipped, 4);
+  assert.equal(result.draft.summary, "");
+  assert.equal(
+    result.draft.experience,
+    "Engineer | Example\n• Contributed to SQL checks for about 50 merchants.",
+  );
 });
 
 test("Vertex is opt-in and selects the correct server endpoint", () => {

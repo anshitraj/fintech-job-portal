@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { empty } from "../lib/resume.ts";
-import { reviewTasks, withResult, asSentence } from "../lib/resume-assist.ts";
+import { reviewTasks, withResult, asSentence, selectedEvidence } from "../lib/resume-assist.ts";
 import { addSkillEvidence } from "../lib/resume-evidence.ts";
 import { applyMetrics } from "../lib/resume-check.ts";
 
@@ -85,9 +85,59 @@ test("quick results preserve existing statements and never guess a value or unit
   assert.throws(() => withResult(latency, "50"), /unit/);
   assert.equal(
     withResult(latency, "840 ms to 310 ms"),
-    "Reduced checkout latency (840 ms to 310 ms).",
+    "Reduced checkout latency by 63% (840 ms to 310 ms).",
   );
   assert.equal(asSentence("I built a payout API"), "Built a payout API.");
+});
+test("one question supports separate or joint confirmation for the same bullet", () => {
+  const target = { skills: "", description: "Required: REST APIs and microservices." };
+  const source = {
+    ...cv,
+    experience:
+      "Backend Engineer | Bank\n• Added support for retries in our API. The service handles 2 million requests per day.",
+  };
+  const review = reviewTasks(source, target);
+  const first = review.tasks[0];
+  assert.equal(first.label, "REST");
+  assert.deepEqual(
+    first.related.map((x) => x.label),
+    ["Microservices"],
+  );
+  assert.equal(selectedEvidence(first, []), "");
+  assert.equal(selectedEvidence(first, ["SQL"]), "");
+  assert.doesNotMatch(selectedEvidence(first, ["REST"]), /microservice/);
+  assert.doesNotMatch(selectedEvidence(first, ["Microservices"]), /REST/);
+  const text = selectedEvidence(first, ["REST", "Microservices"]);
+  assert.equal(
+    text,
+    "Added support for retries in our REST API. The microservice handles 2 million requests per day.",
+  );
+  assert.equal(review.match.score, 0);
+  const next = addSkillEvidence(source, target, {
+    criterion: "REST",
+    place: first.suggestion.place.id,
+    replaceIndex: 1,
+    heading: "",
+    text,
+  });
+  assert.equal(reviewTasks(next, target).match.score, 100);
+  assert.equal(source.experience.includes("REST"), false);
+});
+
+test("conflicting dashboard guesses and different source lines cannot be combined", () => {
+  const target = {
+    skills: "",
+    description: "Required: Tableau and Power BI and REST and microservices.",
+  };
+  const { tasks } = reviewTasks(
+    {
+      ...cv,
+      experience: "Bank\n• Built a dashboard.\n• Tested an API.\n• Deployed a backend service.",
+    },
+    target,
+  );
+  assert.equal(tasks.filter((t) => t.suggestion).length, 4);
+  assert.ok(tasks.every((t) => !t.related));
 });
 test("no speculative substitutions for incompatible technologies or negative statements", () => {
   for (const text of [

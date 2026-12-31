@@ -6,7 +6,13 @@ import { type Posting } from "../lib/resume-match";
 import { addSkillEvidence } from "../lib/resume-evidence";
 import { applyMetrics } from "../lib/resume-check";
 import { labels, type Resume } from "../lib/resume";
-import { asSentence, reviewTasks, withResult, type Task } from "../lib/resume-assist";
+import {
+  asSentence,
+  reviewTasks,
+  selectedEvidence,
+  withResult,
+  type Task,
+} from "../lib/resume-assist";
 
 type Target = Posting & { company: string };
 type Step = { cv: Resume; handled: string[]; skipped: boolean };
@@ -49,7 +55,11 @@ export function TailoringReview({
       ...steps,
       {
         cv: value ?? draft,
-        handled: [task.id, ...(extra ? [extra] : [])],
+        handled: [
+          task.id,
+          ...(task.kind === "skill" ? (task.related?.map((t) => t.id) ?? []) : []),
+          ...(extra ? [extra] : []),
+        ],
         skipped: !value,
       },
     ]);
@@ -79,7 +89,9 @@ export function TailoringReview({
                 {pending.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.kind === "skill"
-                      ? t.gap.tier + " · " + t.label
+                      ? t.gap.tier +
+                        " · " +
+                        [t, ...(t.related ?? [])].map((item) => item.label).join(" / ")
                       : "Result · " + (t.place?.title ?? t.label)}
                   </option>
                 ))}
@@ -189,6 +201,7 @@ function Question({
   const result = task.kind === "result" ? task : undefined;
   const suggestion = skill?.suggestion;
   const [manual, open] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const [where, choose] = useState(
     suggestion?.place.id ?? (places.length === 1 ? places[0].id : ""),
   );
@@ -198,15 +211,20 @@ function Question({
   const [error, report] = useState("");
   const place = places.find((p) => p.id === where);
   const proposed = !!suggestion && !manual;
-  const question = result
-    ? result.count
-      ? "How many " + result.count + "?"
-      : result.metric.question
-    : proposed
-      ? suggestion.question
-      : "Where did you use " + task.label + "?";
+  const group = proposed && skill?.related ? [skill, ...skill.related] : undefined;
+  const criterion = selected[0] ?? task.label;
+  const question = group
+    ? "Which did you use in this work?"
+    : result
+      ? result.count
+        ? "How many " + result.count + "?"
+        : result.metric.question
+      : proposed
+        ? suggestion.question
+        : "Where did you use " + criterion + "?";
   const original = result?.metric.text ?? suggestion?.original;
   function answer() {
+    if (group && skill) return selectedEvidence(skill, selected);
     if (proposed) return suggestion.text;
     if (result && !manual) return withResult(result, text);
     return asSentence(text);
@@ -219,6 +237,7 @@ function Question({
     hint = (err as Error).message;
   }
   function reset() {
+    setSelected([]);
     setDirty(false);
     open(false);
     report("");
@@ -236,7 +255,7 @@ function Question({
       } else {
         advance(
           addSkillEvidence(cv, job, {
-            criterion: task.label,
+            criterion,
             place: where,
             heading,
             replaceIndex: index,
@@ -260,6 +279,27 @@ function Question({
               (result && labels[result.metric.section])}
           </small>
           {!!original && <p>{original}</p>}
+        </div>
+      )}
+      {group && (
+        <div className="assistChoices" role="group" aria-label="Confirm only skills you used">
+          {group.map((item) => (
+            <label key={item.id}>
+              <input
+                type="checkbox"
+                checked={selected.includes(item.label)}
+                onChange={(e) => {
+                  const next = e.target.checked
+                    ? [...selected, item.label]
+                    : selected.filter((label) => label !== item.label);
+                  setSelected(next);
+                  setDirty(next.length > 0);
+                  report("");
+                }}
+              />
+              {item.label}
+            </label>
+          ))}
         </div>
       )}
       {skill && !proposed && (
@@ -325,7 +365,7 @@ function Question({
       {!proposed && (
         <label>
           {skill
-            ? "How did you use " + task.label + "?"
+            ? "How did you use " + criterion + "?"
             : manual
               ? "Edit the bullet"
               : result?.count
@@ -357,26 +397,42 @@ function Question({
           <p>
             {proposed && original ? <ChangedWords before={original} after={preview} /> : preview}
           </p>
+          {result &&
+            !manual &&
+            preview.includes("%") &&
+            !text.includes("%") &&
+            !original?.includes("%") && (
+              <small>
+                Rounded change from your figures. Confirm both measurements used the same
+                conditions.
+              </small>
+            )}
         </div>
       )}
       {skill && (
         <details>
           <summary>View job requirement</summary>
-          <p>{skill.gap.source}</p>
+          {[...new Set((group ?? [skill]).map((item) => item.gap.source))].map((source) => (
+            <p key={source}>{source}</p>
+          ))}
         </details>
       )}
       {!!(error || hint) && <p role="alert">{error || hint}</p>}
       <div className="toolLinks">
-        <button className="btn blue" onClick={apply}>
+        <button className="btn blue" disabled={!!group && !preview} onClick={apply}>
           <Check size={16} />
-          {proposed ? "Yes, use this" : "Confirm and continue"}
+          {group ? "Confirm selected" : proposed ? "Yes, use this" : "Confirm and continue"}
         </button>
         {!manual && (proposed || result) && (
           <button
             className="textLink"
             onClick={() => {
               open(true);
-              write(suggestion?.original ?? suggestion?.text ?? result?.metric.text ?? "");
+              write(
+                group && preview
+                  ? preview
+                  : (suggestion?.original ?? suggestion?.text ?? result?.metric.text ?? ""),
+              );
               report("");
               setDirty(true);
             }}

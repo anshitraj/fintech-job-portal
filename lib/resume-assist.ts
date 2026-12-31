@@ -2,6 +2,7 @@ import { bullet, type Resume } from "./resume.ts";
 import { jobMatch, type Posting } from "./resume-match.ts";
 import { evidencePlaces } from "./resume-evidence.ts";
 import { metricPrompts, samePoint } from "./resume-check.ts";
+import { withMeasuredChange } from "./resume-results.ts";
 
 type Gap = ReturnType<typeof jobMatch>["items"][number];
 type Place = ReturnType<typeof evidencePlaces>[number];
@@ -14,6 +15,7 @@ type Suggestion = {
   text: string;
   question: string;
   source: "master" | "question";
+  edit?: { start: number; end: number; replacement: string };
 };
 export type SkillTask = {
   kind: "skill";
@@ -21,6 +23,7 @@ export type SkillTask = {
   label: string;
   gap: Gap;
   suggestion?: Suggestion;
+  related?: SkillTask[];
 };
 export type ResultTask = {
   kind: "result";
@@ -78,12 +81,59 @@ function clarify(gap: Gap, places: Place[]): Suggestion | undefined {
       if (/script/i.test(text) && /\b(?:bash|shell|ruby|powershell|javascript)\b/i.test(text))
         continue;
       if (/database/i.test(text) && /\b(?:mysql|sqlite|sql server|oracle)\b/i.test(text)) continue;
+      const hit = pattern.exec(text)!;
+      const edit = {
+        start: hit.index,
+        end: hit.index + hit[0].length,
+        replacement: hit[0].replace(pattern, substitution),
+      };
       const proposed = text
         .replace(pattern, substitution)
         .replace(/\ban REST API\b/g, "a REST API");
-      return { place, original: text, index, text: proposed, question, source: "question" };
+      return { place, original: text, index, text: proposed, question, source: "question", edit };
     }
   }
+}
+
+// Only group independent substitutions in the same source line. Competing
+// interpretations of a word (e.g. Tableau vs Power BI) stay separate.
+function groupQuestions(tasks: Task[]) {
+  const grouped: Task[] = [];
+  for (const task of tasks) {
+    const proposal = task.kind === "skill" ? task.suggestion : undefined;
+    const edit = proposal?.edit;
+    if (task.kind === "skill" && proposal && edit) {
+      const parent = grouped.find(
+        (t): t is SkillTask =>
+          t.kind === "skill" &&
+          t.suggestion?.place.id === proposal.place.id &&
+          t.suggestion.index === proposal.index &&
+          t.suggestion.original === proposal.original &&
+          [t, ...(t.related ?? [])].every((other) => {
+            const range = other.suggestion?.edit;
+            return range && (range.end <= edit.start || edit.end <= range.start);
+          }),
+      );
+      if (parent) {
+        (parent.related ??= []).push(task);
+        continue;
+      }
+    }
+    grouped.push(task);
+  }
+  return grouped;
+}
+
+export function selectedEvidence(task: SkillTask, selected: string[]) {
+  const edits = [task, ...(task.related ?? [])]
+    .filter((t) => selected.includes(t.label))
+    .flatMap((t) => t.suggestion?.edit ?? [])
+    .sort((a, b) => b.start - a.start);
+  let text = task.suggestion?.original;
+  if (!text || !edits.length) return "";
+  for (const edit of edits)
+    text = text.slice(0, edit.start) + edit.replacement + text.slice(edit.end);
+  return text.replace(/\ban REST API\b/g, "a REST API");
 }
 
 // Reuse only the applicant's own full bullet for an unambiguous matching entry.
@@ -149,7 +199,7 @@ export function reviewTasks(cv: Resume, job: Posting, master?: Resume) {
     if (task.suggestion) return 1;
     return task.gap.tier === "Required" ? 4 : 5;
   }
-  return { match, places, tasks: tasks.sort((a, b) => rank(a) - rank(b)) };
+  return { match, places, tasks: groupQuestions(tasks.sort((a, b) => rank(a) - rank(b))) };
 }
 
 // Keep user-supplied amounts, units, and qualifications together. Never estimate a
@@ -166,7 +216,10 @@ export function withResult(task: ResultTask, answer: string) {
   }
   if (!/\d/.test(fact) || !/[\p{L}%₹$€£]/u.test(fact))
     throw Error("Include the unit or what you measured, or edit the full bullet.");
-  return task.metric.text.replace(/\.$/, "") + " (" + fact + ").";
+  return withMeasuredChange(
+    task.metric.text.replace(/\.$/, "") + " (" + fact + ").",
+    /before and after/i.test(task.metric.question),
+  );
 }
 
 export function asSentence(notes: string) {

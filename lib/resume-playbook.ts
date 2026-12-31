@@ -16,7 +16,10 @@ export const banned =
 const weak = /^(?:I\b|Assisted\b|Helped\b|Responsible for|Worked on|Tasked with|Involved in)/i;
 export const personal =
   /\b(?:date of birth|D\.?O\.?B\.?|marital status|father['’]?s name|driving licen[cs]e|passport number|national id|aadhaar number)\s*[:=-]/i;
+const hypothetical =
+  /\b(?:aim(?:s|ing|ed)? to|planned to|hoped to|intended to|proposed|target(?:ed|ing)? (?:of|to)|expected to|would|could potentially|not yet|was not|did not|never|failed to|goal (?:was|of)|projected to)\b/i;
 export function quantified(line: string) {
+  if (hypothetical.test(line)) return false;
   // Exclude tool versions, years, protocol names, percentiles and HTTP codes on their own.
   const text = line.replace(
     /\b(?:p\d{2,3}|(?:19|20)\d{2}|(?:HTTP|status|error|version|Java|Python|React|Node\.?js|Go|TLS|OAuth)\s*\d+(?:\.\d+)*|[A-Z]+\d+)\b/gi,
@@ -24,14 +27,31 @@ export function quantified(line: string) {
   );
   // Counts can include modifiers, as in “14 settlement workers” or “3 recurring payout failures”.
   if (
-    /\b\d[\d,]*\s+(?:[\p{L}-]+\s+){1,3}(?:accounts|alerts|users|workers|customers|transactions|failures|incidents|services|requests|transfers|tests|teams|merchants|reports|jobs|records|payments|queries|workflows|events|issues|projects|hours|days|minutes)\b/iu.test(text)
-  ) return true;
+    /\b\d[\d,]*\s+(?:[\p{L}-]+\s+){1,3}(?:accounts|alerts|users|workers|customers|transactions|failures|incidents|services|requests|transfers|tests|teams|merchants|reports|jobs|records|payments|queries|workflows|events|issues|projects|hours|days|minutes)\b/iu.test(
+      text,
+    )
+  )
+    return true;
   return /(?:[$€£₹]\s*\d|\b\d[\d,.]*\s*(?:%|x\b|×|ms\b|s\b|[kmb]\b|[km]?\+|mb\b|gb\b|tb\b|[a-z]+s\b|per\b|million\b|thousand\b|lakh\b|crore\b|people\b|staff\b|to\s+\d)|\b(?:from|by|across|for|to|over|under|within|serving|handling|processed|built|added|wrote|migrated|trained|led|saved|removed|reviewed|tested|resolved|fixed|cut)\s+\d+\b)/i.test(
     text,
   );
 }
-export const outcome =
-  /adopted|merged|published|deployed|released|eliminated|prevented|replaced|approved|launched|shipped|used by|went live|became the default|passed .+ audit|rolled out|resolved|won\b/i;
+// Look for a delivered result, not just a technology, a task, or its intended benefit.
+// Reuse the same evidence in the playbook, impact breakdown and ATS checklist.
+export function hasOutcome(line: string) {
+  if (
+    hypothetical.test(line) ||
+    /\b(?:not|wasn't|weren't|didn't|unreleased|unresolved)\b/i.test(line)
+  )
+    return false;
+  return [
+    /\b(?:adopted|merged|published|deployed|released|eliminated|prevented|replaced|approved|launched|shipped|used by|went live|became the default|passed (?:an? |the )?[\w -]*audit|rolled out|resolved|won)\b/i,
+    /\b(?:restored|recovered|resumed|unblocked) (?:\w+ ){0,3}(?:access|service|operations|payouts|payments|processing|settlements|data|traffic)\b/i,
+    /\b(?:fixed|caught|blocked|detected|stopped|removed|avoided) (?:[\w-]+ ){0,5}(?:bugs?|errors?|duplicates?|failures?|fraud|outages?|regressions?|incidents?|bottlenecks?|discrepancies|mismatches|leaks?|downtime|duplicate (?:charges?|payments?|refunds?))\b/i,
+    /\b(?:automated (?:[\w-]+ ){0,4}(?:setup|reconciliation|checks?|reports?|transfers?|deployments?|onboarding|reviews?|testing|alerts?|imports?|exports?)|(?:removed|automated) (?:the )?manual [\w-]+)\b/i,
+    /\b(?:without (?:any )?(?:downtime|data loss|interrupting (?:service|payouts|payments))|(?:users|teams?|merchants|analysts|customers|staff|engineers) (?:now |regularly )?used (?:the|this|it)\b|enabled (?:[\w-]+ ){0,3}(?:users|teams?|merchants|analysts|customers|staff|engineers) to \w+)\b/i,
+  ].some((pattern) => pattern.test(line));
+}
 export const prompts = [
   "How many people, transactions or requests did this affect?",
   "What changed before and after the work?",
@@ -89,7 +109,7 @@ export function audit(cv: Resume, targetSkills = "") {
     .map((s) => s.trim())
     .filter((s) => bullet.test(s))
     .map((s) => s.replace(bullet, ""));
-  const shown = bullets.filter((l) => quantified(l) || outcome.test(l)).length;
+  const shown = bullets.filter((l) => quantified(l) || hasOutcome(l)).length;
   const ratio = bullets.length ? shown / bullets.length : 0;
   if (bullets.length && ratio < 0.6)
     issues.push(
@@ -168,7 +188,7 @@ export function audit(cv: Resume, targetSkills = "") {
     shown,
     issues: [...new Set(issues)],
     questions: bullets
-      .filter((l) => (!quantified(l) && !outcome.test(l)) || weak.test(l))
+      .filter((l) => (!quantified(l) && !hasOutcome(l)) || weak.test(l))
       .slice(0, 3)
       .map(
         (l) =>
