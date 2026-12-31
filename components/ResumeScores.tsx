@@ -1,11 +1,10 @@
 "use client";
-import { useMemo, useState } from "react";
+
 import { ChevronDown } from "lucide-react";
-import { resumeScores, applyMetrics, metricPrompts } from "../lib/resume-check";
+import { resumeScores } from "../lib/resume-check";
 import { weights, type Posting } from "../lib/resume-match";
-import { labels, type Resume } from "../lib/resume";
+import { type Resume } from "../lib/resume";
 import { audit } from "../lib/resume-playbook";
-import { Modal } from "./Modal";
 
 type Target = Posting & { company: string; title: string };
 function scores(cv: Resume, job?: Target) {
@@ -124,89 +123,5 @@ export function Review({ cv, job, before }: { cv: Resume; job?: Target; before?:
         </>
       )}
     </details>
-  );
-}
-
-export function MetricReview({
-  cv,
-  hasExamples,
-  includeSummary,
-  job,
-  close,
-  proceed,
-}: {
-  cv: Resume;
-  hasExamples: boolean;
-  includeSummary: boolean;
-  job: Target;
-  close: () => void;
-  proceed: (next: Resume) => void;
-}) {
-  const prompts = useMemo(() => metricPrompts(cv), [cv]);
-  const gaps = useMemo(
-    () =>
-      scores(includeSummary ? cv : { ...cv, summary: "" }, job).match.items.filter(
-        (item) => !item.match && item.tier === "Required",
-      ),
-    [cv, job, includeSummary],
-  );
-  const [answers, edit] = useState<Record<string, string>>({});
-  const [error, report] = useState("");
-  const changed = prompts.some((n) => answers[n.key]?.trim() && answers[n.key].trim() !== n.text);
-  return (
-    <Modal title="Add missing results" close={close} wide>
-      <h2>Add missing results</h2>
-      <p>
-        {prompts.length} {prompts.length === 1 ? "bullet has" : "bullets have"} no clear metric.
-        Edit a full bullet to include a number you can verify or a concrete outcome. Leave anything
-        unknown as it is.
-      </p>
-      {!!gaps.length && (
-        <p>
-          <b>Missing evidence for {job.company}</b> ·{" "}
-          {gaps.map((n) => n.options.join(" or ")).join(", ")}. Mention a skill only where you used
-          it.
-        </p>
-      )}
-      <div className="metricQuestions">
-        {prompts.map((n, i) => (
-          <label key={n.key}>
-            <small>
-              {labels[n.section]} · {i + 1} of {prompts.length}
-            </small>
-            <strong>{n.question}</strong>
-            <textarea
-              rows={3}
-              value={answers[n.key] ?? n.text}
-              onChange={(e) => {
-                edit({ ...answers, [n.key]: e.target.value });
-                report("");
-              }}
-            />
-          </label>
-        ))}
-      </div>
-      {error && <p role="alert">{error}</p>}
-      <p>
-        Continuing saves your edits to this draft before tailoring. You can undo them in the editor.
-      </p>
-      <div className="toolLinks">
-        <button
-          className="btn blue"
-          onClick={() => {
-            try {
-              proceed(changed ? applyMetrics(cv, answers) : cv);
-            } catch (e) {
-              report((e as Error).message);
-            }
-          }}
-        >
-          {changed || hasExamples ? "Save and continue" : "Continue without metrics"}
-        </button>
-        <button className="btn plain" onClick={close}>
-          {hasExamples ? "Cancel edits" : "Back to editor"}
-        </button>
-      </div>
-    </Modal>
   );
 }

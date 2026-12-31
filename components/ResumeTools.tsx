@@ -135,7 +135,7 @@ export function Changes({
       <p>
         {changed.length
           ? "Choose the changes to keep. Confirm the wording still describes what you did."
-          : "Your resume is unchanged. No rework used."}
+          : "No additional edits suggested. No rework used."}
       </p>
       {questions.length > 0 && (
         <details className="targetList">
@@ -169,9 +169,13 @@ export function Changes({
         </div>
       ))}
       <div className="toolLinks">
-        {changed.length > 0 && (
-          <button className="btn blue" disabled={!selected.length} onClick={() => apply(next)}>
-            Keep selected changes
+        {(changed.length > 0 || before !== cv) && (
+          <button
+            className="btn blue"
+            disabled={!!changed.length && !selected.length}
+            onClick={() => apply(changed.length ? next : cv)}
+          >
+            {changed.length ? "Keep changes and preview PDF" : "Preview updated PDF"}
           </button>
         )}
         <button className="btn plain" onClick={close}>

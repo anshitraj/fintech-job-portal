@@ -1,7 +1,7 @@
 "use client";
 import { BulletCoach } from "./BulletCoach";
-import { Review, MetricReview } from "./ResumeScores";
-import { SkillReview } from "./SkillReview";
+import { Review } from "./ResumeScores";
+import { TailoringReview } from "./SkillReview";
 import { jobMatch } from "../lib/resume-match";
 import { metricPrompts } from "../lib/resume-check";
 import {
@@ -138,10 +138,9 @@ export function Studio({
     skipped?: number;
   }>();
   const [confirmAI, askAI] = useState(false);
-  const [skillsOpen, askSkills] = useState(false);
-  const [metrics, askMetrics] = useState<Resume>();
+  const [reviewing, setReviewing] = useState(false);
   const [before, setBefore] = useState<Resume>();
-  const [generating, setGenerating] = useState(false);
+  const [generating, setGenerating] = useState("");
   const [overflow, reviewFit] = useState<Overflow>();
   const [proof, preview] = useState<Proof>();
   const [backup, save] = useState<Resume>();
@@ -187,18 +186,26 @@ export function Studio({
     reviewFit(undefined);
   }
   function startTailoring() {
+    if (
+      !cv.name.trim() ||
+      !/^\S+@\S+\.\S+$/.test(cv.email.trim()) ||
+      !(cv.experience.trim() || cv.projects.trim() || cv.education.trim())
+    )
+      return notice(
+        "Add your name, email and at least one role, project or school before tailoring.",
+      );
     setBefore(undefined);
-    if (job && jobMatch(visible, job).items.some((item) => !item.match)) askSkills(true);
-    else checkMetrics(cv);
+    if (
+      job &&
+      (jobMatch(visible, job).items.some((item) => !item.match) || metricPrompts(cv).length)
+    )
+      setReviewing(true);
+    else continueTailoring();
   }
-  function checkMetrics(value: Resume) {
-    askSkills(false);
-    if (metricPrompts(value).length) askMetrics(value);
-    else continueTailoring(value);
-  }
-  function continueTailoring(value: Resume) {
-    askMetrics(undefined);
-    if (value !== cv) {
+  function continueTailoring(confirmed?: Resume) {
+    setReviewing(false);
+    const value = confirmed ? { ...confirmed, summary: cv.summary } : cv;
+    if (confirmed) {
       setBefore(visible);
       replace(value);
     }
@@ -243,7 +250,15 @@ export function Studio({
     if (!value.name.trim() || !/^\S+@[^\s@]+\.[^\s@]+$/.test(value.email.trim()))
       return notice("Check the name and email address first.");
     run(true);
-    setGenerating(action === "tailor-ai");
+    setGenerating(
+      {
+        "tailor-ai": "Gemini is comparing your resume with the job description…",
+        tailor: "Prioritizing relevant experience and checking your edits…",
+        preview: "Checking page fit and preparing your PDF…",
+        pdf: "Preparing your PDF…",
+        auto: "Preparing your application…",
+      }[action],
+    );
     notice("");
     stage("");
     try {
@@ -319,7 +334,7 @@ export function Studio({
       notice("The studio couldn’t complete your request. Please retry.");
     } finally {
       run(false);
-      setGenerating(false);
+      setGenerating("");
     }
   }
   const length = Object.values(visible).join(" ").trim().split(/\s+/).filter(Boolean).length;
@@ -818,11 +833,7 @@ export function Studio({
             )}
             {(status || busy) && (
               <p role="status" className="statusNote">
-                {generating
-                  ? "Gemini is comparing your resume with the job description…"
-                  : busy
-                    ? "Working…"
-                    : status}
+                {busy ? generating || "Reading your resume…" : status}
               </p>
             )}
             {!tier && <small>Sample resume · Fictional applicant</small>}
@@ -866,23 +877,13 @@ export function Studio({
         />
       )}
       {paste && <Paste source={paste} close={() => pasting(undefined)} add={parse} />}
-      {skillsOpen && job && (
-        <SkillReview
+      {reviewing && job && (
+        <TailoringReview
           cv={visible}
+          master={master}
+          ai={ai}
           job={job}
-          close={() => askSkills(false)}
-          proceed={(value) =>
-            checkMetrics(value === visible ? cv : { ...value, summary: cv.summary })
-          }
-        />
-      )}
-      {metrics && job && (
-        <MetricReview
-          cv={metrics}
-          hasExamples={metrics !== cv}
-          includeSummary={includeSummary}
-          job={job}
-          close={() => askMetrics(undefined)}
+          close={() => setReviewing(false)}
           proceed={continueTailoring}
         />
       )}
@@ -931,8 +932,12 @@ export function Studio({
           job={job}
           {...draft}
           apply={(value) => {
-            if (!master) markMaster(cv);
-            replace(includeSummary ? value : { ...value, summary: cv.summary });
+            if (value === visible) propose(undefined);
+            else {
+              if (!master) markMaster(cv);
+              replace(includeSummary ? value : { ...value, summary: cv.summary });
+            }
+            generate("preview", value);
           }}
           close={() => propose(undefined)}
         />
